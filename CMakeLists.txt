@@ -1,4 +1,4 @@
-project(TypeGame06 LANGUAGES CXX)
+project(TypeGame07 LANGUAGES CXX)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -35,7 +35,7 @@ set(CORE_SRC_FILES
     "model/game.cpp"
 )
 
-# 2. UI 层源码
+# 2. UI 层源码 (仅界面相关)
 set(UI_CORE_FILES
     "common/basewindow.cpp"
     "ui/applegamewindow.cpp"
@@ -48,15 +48,18 @@ set(UI_SRC_FILES
     "resources.qrc"
 )
 
-# 3. 声明静态库 (被测对象)
-add_library(TypeGame06_Lib STATIC ${CORE_SRC_FILES} ${CORE_HDR_FILES})
-target_link_libraries(TypeGame06_Lib PUBLIC 
+# 3. 声明静态库 (重点：这里统一叫 TypeGame07_Lib)
+add_library(TypeGame07_Lib STATIC ${CORE_SRC_FILES} ${CORE_HDR_FILES})
+
+# 修正：将库名统一为 TypeGame07_Lib
+target_link_libraries(TypeGame07_Lib PUBLIC 
     Qt5::Core 
     Qt5::Gui 
     Qt5::Widgets 
     Qt5::Multimedia
 )
-target_include_directories(TypeGame06_Lib PUBLIC 
+
+target_include_directories(TypeGame07_Lib PUBLIC 
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/common"
     "${CMAKE_CURRENT_SOURCE_DIR}/controller"
@@ -66,13 +69,13 @@ target_include_directories(TypeGame06_Lib PUBLIC
 
 # 4. 主程序目标
 add_executable(${PROJECT_NAME} WIN32 ${UI_SRC_FILES})
-target_link_libraries(${PROJECT_NAME} PRIVATE TypeGame06_Lib Qt5::Widgets)
+target_link_libraries(${PROJECT_NAME} PRIVATE TypeGame07_Lib Qt5::Widgets)
 deploy_vcpkg_deps_to_target(${PROJECT_NAME})
 
-# 5. 单元测试目标
-set(TEST_NAME "TypeGame_Tests")
+# === 暂时注释掉单元测试部分，等创建了 tests 文件夹后再开启 ===
+#[[ 
+set(TEST_NAME "TypeGame07_Tests")
 
-# 将测试文件放在项目根目录下的 tests 文件夹中
 set(TEST_SOURCES 
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_main.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_score.cpp"
@@ -81,9 +84,6 @@ set(TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_gamemanager.cpp"
 )
 
-message(STATUS "Test Source 1: ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_score.cpp")
-message(STATUS "Test Source 2: ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_parser.cpp")
-
 add_executable(${TEST_NAME} ${TEST_SOURCES} ${UI_CORE_FILES}) 
 
 if(MSVC)
@@ -91,9 +91,11 @@ if(MSVC)
 endif()
 
 target_link_libraries(${TEST_NAME} PRIVATE 
-    TypeGame06_Lib 
+    TypeGame07_Lib 
     GTest::gtest 
     GTest::gmock
     Qt5::Widgets 
     Qt5::Multimedia
 )
+]]
+# ========================================================

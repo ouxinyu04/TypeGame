@@ -20,6 +20,22 @@ namespace common
         int iTargetScore = s_iDefaultTargetScore; // 过关苹果数量（范围 100~900，默认 100）
         int iMaxFails = s_iDefaultMaxFails;     // 失败苹果数量（范围 5~50，默认 10）
     };
+
+    // 太空大战专用配置
+    struct SpaceGameConfig
+    {
+        static constexpr int  s_iDefaultEnemyCount = 5;
+        static constexpr int  s_iDefaultEnemySpeedLevel = 3;
+        static constexpr int  s_iDefaultUpgradeIntervalSec = 30;
+        static constexpr bool s_bDefaultRewardModeEnabled = false;
+        static constexpr int  s_iDefaultInitialLife = 18;
+
+        int  iEnemyCount = s_iDefaultEnemyCount;               // 同屏最大敌机数
+        int  iEnemySpeedLevel = s_iDefaultEnemySpeedLevel;     // 敌机速度等级(1~10)
+        int  iUpgradeIntervalSec = s_iDefaultUpgradeIntervalSec; // 升级间隔(秒)
+        bool bRewardModeEnabled = s_bDefaultRewardModeEnabled; // 奖励词模式开关
+        int  iInitialLife = s_iDefaultInitialLife;             // 初始生命值
+    };
 }
 
 #endif //TYPEGAME_COMMON_CONFIG_H

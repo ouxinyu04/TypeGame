@@ -1,8 +1,8 @@
 /* ----------------------------------------------
-//		ÎÄ¼şÃû£º		entity.h
-//		´´½¨Õß£º		ouxinyu
-//		´´½¨Ê±¼ä£º	2026-4-7
-//		¹¦ÄÜÃèÊö£º	ÓÎÏ·ÊµÌå¶ÔÏóµÄÊı¾İ¶¨Òå
+//		æ–‡ä»¶åï¼š		entity.h
+//		åˆ›å»ºè€…ï¼š		ouxinyu
+//		åˆ›å»ºæ—¶é—´ï¼š	2026-4-7
+//		åŠŸèƒ½æè¿°ï¼š	æ¸¸æˆå®ä½“æ•°æ®ç»“æ„å®šä¹‰
 // ----------------------------------------------*/
 
 #ifndef TYPEGAME_ENTITY_H
@@ -12,7 +12,7 @@
 
 namespace model {
 	/**
-	 * @brief Æ»¹ûÀàĞÍ¶¨Òå£¬Ö¸¶¨Îª uint8_t ÒÔ½ÚÊ¡¿Õ¼ä
+	 * @brief è‹¹æœç±»å‹å®šä¹‰ï¼ŒæŒ‡å®šä¸º uint8_t ä»¥èŠ‚çœç©ºé—´
 	 */
 	enum class AppleType :std::uint8_t{
 		Normal,
@@ -25,28 +25,28 @@ namespace model {
     };
 
 	struct AppleEntity {
-        //  --- ¾²Ì¬³£Á¿¶¨Òå ---
+        //  --- é™æ€å¸¸é‡å‚æ•° ---
         static constexpr int   s_iDefaultScore = 1;
         static constexpr int   s_iSmallAppleScore = 3;
         static constexpr float s_fDefaultSpeedMult = 1.0F;
         static constexpr float s_fSmallAppleSpeedMult = 1.5F;
 
-        char  m_cLetter;                // Æ»¹û´ú±íµÄ×ÖÄ¸
-        float m_fPosX;                  // ºá×ø±ê (Ô­ fX)
-        float m_fPosY;                  // ×İ×ø±ê (Ô­ fY)                                                                                            
-        bool  m_bIsDead{ false };         // ±»»÷ÖĞ»òÂäµ×
-        AppleType m_eType{ AppleType::Normal }; // Æ»¹ûÀàĞÍ
-        bool  m_bIsBad{ false };          // ÊÇ·ñÊÇ»µÆ»¹û
-        int   m_iBadTimer{ 0 };           // ºÁÃë¼ÆÊ±Æ÷
-        int   m_iScoreValue{ s_iDefaultScore }; // ·ÖÊıÖµ
-        float m_fSpeedMult{ s_fDefaultSpeedMult }; // ËÙ¶È³ËÊı
+        char  m_cLetter;                // è‹¹æœä¸Šçš„å­—æ¯
+        float m_fPosX;                  // Xåæ ‡ (åŸ fX)
+        float m_fPosY;                  // Yåæ ‡ (åŸ fY)
+        bool  m_bIsDead{ false };         // æ˜¯å¦è¢«æ¶ˆé™¤
+        AppleType m_eType{ AppleType::Normal }; // è‹¹æœç±»å‹
+        bool  m_bIsBad{ false };          // æ˜¯å¦æ˜¯åè‹¹æœ
+        int   m_iBadTimer{ 0 };           // åæœçš„è®¡æ—¶
+        int   m_iScoreValue{ s_iDefaultScore }; // åˆ†å€¼
+        float m_fSpeedMult{ s_fDefaultSpeedMult }; // é€Ÿåº¦ä¹˜æ•°
 
         /**
-         * @brief ¹¹Ôìº¯Êı
-         * @param cLetter Æ»¹û×ÖÄ¸
-         * @param fPosX ³õÊ¼X×ø±ê
-         * @param fPosY ³õÊ¼Y×ø±ê
-         * @param eType Æ»¹ûÀàĞÍ
+         * @brief æ„é€ å‡½æ•°
+         * @param cLetter è‹¹æœå­—æ¯
+         * @param fPosX åˆå§‹Xåæ ‡
+         * @param fPosY åˆå§‹Yåæ ‡
+         * @param eType è‹¹æœç±»å‹
          */
         explicit AppleEntity(char cLetter, Position pos, AppleType eType = AppleType::Normal)
             : m_cLetter(cLetter)
@@ -54,12 +54,68 @@ namespace model {
             , m_fPosY(pos.y)
             , m_eType(eType)
         {
-            // ¸ù¾İÀàĞÍµ÷ÕûÌØÊâÊôĞÔ
+            // æ ¹æ®ç±»å‹è®¾ç½®é™„åŠ å±æ€§
             if (m_eType == AppleType::Small) {
                 m_iScoreValue = s_iSmallAppleScore;
                 m_fSpeedMult = s_fSmallAppleSpeedMult;
             }
         }
+    };
+
+    // --- å¤ªç©ºå¤§æˆ˜å®ä½“ ---
+
+    // æ•Œæœºå®ä½“
+    struct SpaceEnemyEntity {
+        static constexpr float s_fDefaultSpeed = 1.5F;
+        static constexpr int   s_iDefaultScore = 10;
+
+        float m_fPosX;                     // Xåæ ‡
+        float m_fPosY;                     // Yåæ ‡
+        float m_fSpeed{s_fDefaultSpeed};   // ä¸‹è½é€Ÿåº¦
+        bool  m_bIsDead{false};            // æ˜¯å¦æ­»äº¡
+        int   m_iScoreValue{s_iDefaultScore}; // å‡»æ¯å¾—åˆ†
+
+        explicit SpaceEnemyEntity(float fPosX, float fPosY, float fSpeed = s_fDefaultSpeed)
+            : m_fPosX(fPosX), m_fPosY(fPosY), m_fSpeed(fSpeed) {}
+    };
+
+    // å­å¼¹å®ä½“
+    struct SpaceBulletEntity {
+        static constexpr float s_fDefaultSpeed = 10.0F;
+
+        float m_fPosX;                     // Xåæ ‡
+        float m_fPosY;                     // Yåæ ‡
+        float m_fSpeed{s_fDefaultSpeed};   // é£è¡Œé€Ÿåº¦
+        bool  m_bIsDead{false};            // æ˜¯å¦æ­»äº¡
+
+        explicit SpaceBulletEntity(float fPosX, float fPosY)
+            : m_fPosX(fPosX), m_fPosY(fPosY) {}
+    };
+
+    // å¥–åŠ±è¯å®ä½“
+    struct RewardWordEntity {
+        static constexpr int s_iDefaultDuration = 3000; // æ˜¾ç¤ºæ—¶é•¿(ms)
+
+        char  m_cWord;                     // å¥–åŠ±å­—ç¬¦
+        float m_fPosX;                     // Xåæ ‡
+        float m_fPosY;                     // Yåæ ‡
+        bool  m_bIsDead{false};            // æ˜¯å¦æ­»äº¡
+        int   m_iTimer{0};                 // è®¡æ—¶å™¨(ms)
+
+        explicit RewardWordEntity(char cWord, float fPosX, float fPosY)
+            : m_cWord(cWord), m_fPosX(fPosX), m_fPosY(fPosY) {}
+    };
+
+    // ç©å®¶é£èˆ¹çŠ¶æ€
+    struct PlayerShipState {
+        static constexpr float s_fDefaultX = 400.0F;
+        static constexpr float s_fDefaultY = 500.0F;
+        static constexpr int   s_iDefaultLife = 18;
+
+        float m_fPosX{s_fDefaultX};        // Xåæ ‡
+        float m_fPosY{s_fDefaultY};        // Yåæ ‡
+        int   m_iLife{s_iDefaultLife};     // ç”Ÿå‘½å€¼
+        bool  m_bAlive{true};              // æ˜¯å¦å­˜æ´»
     };
 }
 
