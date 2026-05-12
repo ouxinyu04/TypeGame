@@ -1,0 +1,12 @@
+.vs/
+.vscode/
+build/
+Debug/
+x64/
+*.exe
+*.obj
+*.user
+CMakeFiles/
+CMakeCache.txt
+.codex/
+.claude/

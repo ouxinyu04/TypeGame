@@ -1,0 +1,86 @@
+/* ----------------------------------------------
+//		文件名：		audiomanager.h
+//		创建者：		ouxinyu
+//		创建时间：	2026-4-15
+//		功能描述：	应用多线程技术实现音频功能
+// ----------------------------------------------*/
+
+#ifndef TYPING_AUDIOMANAGER_H
+#define TYPING_AUDIOMANAGER_H
+
+#include <QObject>
+#include <QMap>
+#include <QSoundEffect>
+#include <QMutex>
+#include <QThread>
+#include <cstdint>
+
+namespace common {
+    /**
+     * @brief 音频类型枚举
+     */
+    enum class SoundType :std::uint8_t{
+        SoundTypeAppleIn,
+        SoundTypeAnibtnClick,
+        SoundTypeAnibtnEnter,
+        SoundTypeBtnClick,
+        SoundTypeType,
+        SoundTypeGlide,
+        SoundTypeAppleBg
+    };
+}
+
+/**
+ * @brief 音频逻辑调度 Worker，实现指令过滤与日志隔离
+ */
+class CAudioWorker : public QObject {
+    Q_OBJECT
+public:
+    explicit CAudioWorker(QObject* pParent = nullptr);
+    ~CAudioWorker() override=default;
+
+    void onPlay(common::SoundType soundType, bool bLoop);
+    void onStop(common::SoundType soundType);
+
+signals:
+    
+    void sigDoPlay(common::SoundType soundType, bool bLoop);
+    void sigDoStop(common::SoundType soundType);
+};
+
+/**
+ * @brief 音频管理单例类
+ */
+class CAudioManager : public QObject {
+    Q_OBJECT
+public:
+    static auto getInstance()-> CAudioManager*;
+
+    CAudioManager(const CAudioManager&) = delete;
+    auto operator=(const CAudioManager&)->CAudioManager& = delete;
+
+    void play(common::SoundType soundType, bool bLoop = false);
+    void stop(common::SoundType soundType);
+
+signals:
+    // 跨线程信号，用于驱动 Worker 的异步逻辑运算
+    void sigWorkerPlay(common::SoundType soundType, bool bLoop);
+    void sigWorkerStop(common::SoundType soundType);
+
+private:
+    explicit CAudioManager(QObject* pParent = nullptr);
+    ~CAudioManager() override;
+
+    // 槽函数
+    void executePlay(common::SoundType soundType, bool bLoop);
+    void executeStop(common::SoundType soundType);
+    void initPreload(); 
+
+    static CAudioManager* s_pInstance;
+
+    QThread* m_pThread{ nullptr };
+    CAudioWorker* m_pWorker{ nullptr };
+    QMap<common::SoundType, QSoundEffect*> m_mapEffects;
+};
+
+#endif // TYPING_AUDIOMANAGER_H

@@ -1,0 +1,36 @@
+<RCC>
+    <qresource prefix="/">
+        <file>assets/Apple/Images/APPLE_BACKGROUND.png</file>
+        <file>assets/Apple/Images/APPLE_NORMAL.png</file>
+        <file>assets/Apple/Images/APPLE_SMALL.png</file>
+        <file>assets/Apple/Images/APPLE_BAD.png</file>
+        <file>assets/Apple/Images/APPLE_BASKET.png</file>
+        <file>assets/Apple/Images/APPLE_SETUP.png</file>
+        <file>assets/Apple/Images/APPLE_DLG_BG.png</file>
+        <file>assets/Apple/Images/APPLE_DLG_END.png</file>
+        <file>assets/Apple/Images/APPLE_DLG_NEXT.png</file>
+        <file>assets/Apple/Images/APPLE_DLG_REPLAY.png</file>
+        <file>assets/Common/Images/PUBLIC_END.png</file>
+        <file>assets/Common/Images/PUBLIC_SETUP.png</file>
+        <file>assets/Common/Images/PUBLIC_PAUSE.png</file>
+        <file>assets/Common/Images/PUBLIC_START.png</file>
+        <file>assets/Common/Images/PUBLIC_EXIT.png</file>
+        <file>assets/Common/Images/MAIN_DLG_BG.png</file>
+        <file>assets/Common/Images/MAIN_DLG_EXIT.png</file>
+        <file>assets/Common/Images/MAIN_DLG_REPLAY.png</file>
+        <file>assets/Common/Images/CANCEL.png</file>
+        <file>assets/Common/Images/OK.png</file>
+        <file>assets/Common/Images/DEFAULT.png</file>
+        <file>assets/Common/Images/SLIDER_SLIDER.png</file>
+        <file>assets/Common/Images/SLIDER_BG.png</file>
+        <file>assets/Common/Images/NO.png</file>
+        <file>assets/Common/Images/YES.png</file>
+        <file>assets/Apple/Sounds/APPLE_BG.wav</file>
+        <file>assets/Apple/Sounds/APPLE_IN.wav</file>
+        <file>assets/Common/Sounds/ANIBTN_CLICK.wav</file>
+        <file>assets/Common/Sounds/ANIBTN_ENTER.wav</file>
+        <file>assets/Common/Sounds/BTN_CLICK.wav</file>
+        <file>assets/Common/Sounds/GLIDE.wav</file>
+        <file>assets/Common/Sounds/TYPE.wav</file>
+    </qresource>
+</RCC>
