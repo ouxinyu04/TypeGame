@@ -7,6 +7,7 @@
 
 #include "mainwindow.h"
 #include "applegamewindow.h"
+#include "spacegamewindow.h"
 #include <QVBoxLayout> 
 #include <QLabel>
 #include <QFont>
@@ -56,7 +57,7 @@ namespace ui {
             });
 
         connect(m_btnSpaceGame, &QPushButton::clicked, this, [this]() -> void {
-            this->close();
+            this->onSpaceGameBtnClicked();
             });
 
         connect(m_btnExit, &QPushButton::clicked, this, [this]() -> void {
@@ -69,5 +70,12 @@ namespace ui {
         pAppleWin->setAttribute(Qt::WA_DeleteOnClose);
         pAppleWin->show();
         this->close(); // 隐藏主菜单
+    }
+
+    void MainWindow::onSpaceGameBtnClicked() {
+        auto* pSpaceWin = new ui::SpaceGameWindow();
+        pSpaceWin->setAttribute(Qt::WA_DeleteOnClose);
+        pSpaceWin->show();
+        this->close();
     }
 }

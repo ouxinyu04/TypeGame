@@ -1,8 +1,9 @@
 /* ----------------------------------------------
-//		ÎÄ¼þÃû£º		audiomanager.cpp
-//		´´½¨Õß£º		ouxinyu
-//		´´½¨Ê±¼ä£º	2026-4-15
-//		¹¦ÄÜÃèÊö£º	Ó¦ÓÃ¶àÏß³Ì¼¼ÊõÊµÏÖÒôÆµ¹¦ÄÜ
+//              æ–‡ä»¶åï¼š          audiomanager.cpp
+//              åˆ›å»ºè€…ï¼š          ouxinyu
+//              åˆ›å»ºæ—¶é—´ï¼š        2026-4-15
+//              åŠŸèƒ½æè¿°ï¼š        åº”ç”¨å¤šçº¿ç¨‹æŠ€æœ¯å®žçŽ°éŸ³é¢‘åŠŸèƒ½
+//              ä¿®æ”¹è¯´æ˜Žï¼š        æ”¹ä¸ºæŒ‰æ¸¸æˆç±»åˆ«æŒ‰éœ€åŠ è½½éŸ³é¢‘èµ„æº
 // ----------------------------------------------*/
 
 #include "audiomanager.h"
@@ -29,13 +30,22 @@ void CAudioWorker::onStop(common::SoundType soundType) {
     emit sigDoStop(soundType);
 }
 
-// ================== CAudioManager ÊµÏÖ (Ö÷Ïß³Ì´æ»î) ==================
+void CAudioWorker::onPause(common::SoundType soundType) {
+    CLogManager::getInstance()->log(QString("CAudioWorker: Processing pause request for soundType: %1").arg(static_cast<int>(soundType)));
+    emit sigDoPause(soundType);
+}
+
+void CAudioWorker::onResume(common::SoundType soundType) {
+    CLogManager::getInstance()->log(QString("CAudioWorker: Processing resume request for soundType: %1").arg(static_cast<int>(soundType)));
+    emit sigDoResume(soundType);
+}
+
+// ================== CAudioManager å®žçŽ° (å¤šçº¿ç¨‹æ¨¡å¼) ==================
 
 CAudioManager* CAudioManager::s_pInstance = nullptr;
 
 auto CAudioManager::getInstance() -> CAudioManager* {
     if (s_pInstance == nullptr) {
-        // ½« Mutex ¶¨ÒåÎª¾Ö²¿¾²Ì¬±äÁ¿
         static QMutex s_mutexInstance;
         QMutexLocker locker(&s_mutexInstance);
         if (s_pInstance == nullptr) {
@@ -52,22 +62,26 @@ CAudioManager::CAudioManager(QObject* pParent)
 {
     qRegisterMetaType<common::SoundType>("common::SoundType");
 
-    // 1. ³õÊ¼»¯²¢ÔÚÖ÷Ïß³ÌÔ¤¼ÓÔØËùÓÐÒôÆµÊµÌå£¬ÍêÃÀ±Ü¿ªµ×²ã¶àÃ½Ìå¾ä±úËÀËø
+    // ä»…é¢„åŠ è½½é€šç”¨æŒ‰é’®éŸ³æ•ˆï¼ŒApple/Space æ¸¸æˆä¸“å±žéŸ³é¢‘æŒ‰éœ€åŠ è½½
     initPreload();
 
-    // 2. ½¨Á¢¶àÏß³Ì½á¹¹
+    // å»ºç«‹å·¥ä½œçº¿ç¨‹ç»“æž„
     m_pWorker->moveToThread(m_pThread);
     connect(m_pThread, &QThread::finished, m_pWorker, &QObject::deleteLater);
 
-    // 3. ½¨Á¢¡°Ö÷½çÃæµã»÷¡± -> ¡°×ÓÂß¼­¹ýÂË´¦Àí¡±µÄµ¥ÏòÍ¨ÐÅ
+    // ä¸»çº¿ç¨‹ä¿¡å· -> Worker é€»è¾‘
     connect(this, &CAudioManager::sigWorkerPlay, m_pWorker, &CAudioWorker::onPlay);
     connect(this, &CAudioManager::sigWorkerStop, m_pWorker, &CAudioWorker::onStop);
+    connect(this, &CAudioManager::sigWorkerPause, m_pWorker, &CAudioWorker::onPause);
+    connect(this, &CAudioManager::sigWorkerResume, m_pWorker, &CAudioWorker::onResume);
 
-    // 4. ½¨Á¢¡°×ÓÂß¼­´¦ÀíÍê±Ï¡± -> ¡°Ö÷Ã½ÌåÖ´ÐÐ·¢Éù¡±µÄ·´ÏòÍ¨ÐÅ (QueuedConnection »á×Ô¶¯±£Ö¤¿çÏß³Ì°²È«)
+    // Worker ä¿¡å· -> ä¸»çº¿ç¨‹æ‰§è¡Œ (QueuedConnection ä¿è¯çº¿ç¨‹å®‰å…¨)
     connect(m_pWorker, &CAudioWorker::sigDoPlay, this, &CAudioManager::executePlay);
     connect(m_pWorker, &CAudioWorker::sigDoStop, this, &CAudioManager::executeStop);
+    connect(m_pWorker, &CAudioWorker::sigDoPause, this, &CAudioManager::executePause);
+    connect(m_pWorker, &CAudioWorker::sigDoResume, this, &CAudioManager::executeResume);
 
-    // Æô¶¯¸ºÔðºóÌ¨ÔËËãµÄµ÷¶ÈÏß³Ì
+    // å¯åŠ¨å·¥ä½œçº¿ç¨‹
     m_pThread->start();
 }
 
@@ -76,7 +90,7 @@ CAudioManager::~CAudioManager() {
     m_pThread->wait();
 
     for (auto* pEffect : m_mapEffects.values()) {
-        if (pEffect!=nullptr) {
+        if (pEffect != nullptr) {
             pEffect->stop();
             delete pEffect;
         }
@@ -84,44 +98,103 @@ CAudioManager::~CAudioManager() {
     m_mapEffects.clear();
 }
 
-void CAudioManager::initPreload() {
-    QMap<common::SoundType, QString> mapPaths = {
-        { common::SoundType::SoundTypeAppleBg, "qrc:/assets/Apple/Sounds/APPLE_BG.wav" },
-        { common::SoundType::SoundTypeAppleIn, "qrc:/assets/Apple/Sounds/APPLE_IN.wav" },
-        { common::SoundType::SoundTypeAnibtnClick, "qrc:/assets/Common/Sounds/ANIBTN_CLICK.wav" },
-        { common::SoundType::SoundTypeAnibtnEnter, "qrc:/assets/Common/Sounds/ANIBTN_ENTER.wav" },
-        { common::SoundType::SoundTypeBtnClick, "qrc:/assets/Common/Sounds/BTN_CLICK.wav" },
-        { common::SoundType::SoundTypeGlide, "qrc:/assets/Common/Sounds/GLIDE.wav" },
-        { common::SoundType::SoundTypeType, "qrc:/assets/Common/Sounds/TYPE.wav" }
+auto CAudioManager::getSoundPath(common::SoundType soundType) -> QString
+{
+    static const QMap<common::SoundType, QString> s_mapPaths = {
+        { common::SoundType::SoundTypeAppleBg,       "qrc:/assets/Apple/Sounds/APPLE_BG.wav" },
+        { common::SoundType::SoundTypeAppleIn,       "qrc:/assets/Apple/Sounds/APPLE_IN.wav" },
+        { common::SoundType::SoundTypeAnibtnClick,   "qrc:/assets/Common/Sounds/ANIBTN_CLICK.wav" },
+        { common::SoundType::SoundTypeAnibtnEnter,    "qrc:/assets/Common/Sounds/ANIBTN_ENTER.wav" },
+        { common::SoundType::SoundTypeBtnClick,      "qrc:/assets/Common/Sounds/BTN_CLICK.wav" },
+        { common::SoundType::SoundTypeGlide,         "qrc:/assets/Common/Sounds/GLIDE.wav" },
+        { common::SoundType::SoundTypeType,          "qrc:/assets/Common/Sounds/TYPE.wav" },
+        { common::SoundType::SoundTypeSpaceBg,       "qrc:/assets/Space/Sounds/SPACE_BG.wav" },
+        { common::SoundType::SoundTypeSpaceShoot,    "qrc:/assets/Space/Sounds/SPACE_SHOOT.wav" },
+        { common::SoundType::SoundTypeSpaceWordOut,  "qrc:/assets/Space/Sounds/SPACE_WORDOUT.wav" },
+        { common::SoundType::SoundTypeSpacePlaneOut, "qrc:/assets/Space/Sounds/SPACE_PLANEOUT.wav" },
+        { common::SoundType::SoundTypeSpaceBlast,    "qrc:/assets/Space/Sounds/SPACE_BLAST.wav" },
+        { common::SoundType::SoundTypeUpgrade,       "qrc:/assets/Space/Sounds/UPGRADE.wav" }
     };
+    return s_mapPaths.value(soundType, QString());
+}
 
-    for (auto it = mapPaths.constBegin(); it != mapPaths.constEnd(); ++it) {
-        auto* pEffect = new QSoundEffect(this);
-        pEffect->setVolume(1.0F);
-        pEffect->setMuted(false);
-        pEffect->setProperty("pendingPlay", false);
-        pEffect->setProperty("pendingLoop", false);
+void CAudioManager::initPreload()
+{
+    // ä»…åŠ è½½é€šç”¨æŒ‰é’®éŸ³æ•ˆï¼Œç¨‹åºå¯åŠ¨ä¸ä¾èµ–æ¸¸æˆä¸“å±žéŸ³é¢‘
+    ensureCommonSoundsLoaded();
+}
 
-        const QString &currentPath = it.value();
+void CAudioManager::registerSound(common::SoundType soundType)
+{
+    if (m_mapEffects.contains(soundType)) { return; }
 
-        connect(pEffect, &QSoundEffect::statusChanged, this, [pEffect, currentPath]()->void {
-            if (pEffect->status() == QSoundEffect::Ready) {
-                if (pEffect->property("pendingPlay").toBool()) {
-                    bool bLoop = pEffect->property("pendingLoop").toBool();
-                    pEffect->setLoopCount(bLoop ? QSoundEffect::Infinite : 1);
-                    pEffect->play();
-                    pEffect->setProperty("pendingPlay", false);
-                }
+    const QString strPath = getSoundPath(soundType);
+    if (strPath.isEmpty()) { return; }
+
+    auto* pEffect = new QSoundEffect(this);
+    pEffect->setVolume(1.0F);
+    pEffect->setMuted(false);
+    pEffect->setProperty("pendingPlay", false);
+    pEffect->setProperty("pendingLoop", false);
+
+    pEffect->setSource(QUrl(strPath));
+
+    connect(pEffect, &QSoundEffect::statusChanged, this, [pEffect]()->void {
+        if (pEffect->status() == QSoundEffect::Ready) {
+            if (pEffect->property("pendingPlay").toBool()) {
+                bool bLoop = pEffect->property("pendingLoop").toBool();
+                pEffect->setLoopCount(bLoop ? QSoundEffect::Infinite : 1);
+                pEffect->play();
+                pEffect->setProperty("pendingPlay", false);
             }
-            });
+        }
+        });
 
-        pEffect->setSource(QUrl(currentPath));
-        m_mapEffects.insert(it.key(), pEffect);
+    m_mapEffects.insert(soundType, pEffect);
+}
+
+void CAudioManager::ensureCommonSoundsLoaded()
+{
+    static const common::SoundType arrCommon[] = {
+        common::SoundType::SoundTypeAnibtnClick,
+        common::SoundType::SoundTypeAnibtnEnter,
+        common::SoundType::SoundTypeBtnClick,
+        common::SoundType::SoundTypeGlide,
+        common::SoundType::SoundTypeType
+    };
+    for (const auto eType : arrCommon) {
+        registerSound(eType);
+    }
+}
+
+void CAudioManager::ensureAppleSoundsLoaded()
+{
+    static const common::SoundType arrApple[] = {
+        common::SoundType::SoundTypeAppleBg,
+        common::SoundType::SoundTypeAppleIn
+    };
+    for (const auto eType : arrApple) {
+        registerSound(eType);
+    }
+}
+
+void CAudioManager::ensureSpaceSoundsLoaded()
+{
+    static const common::SoundType arrSpace[] = {
+        common::SoundType::SoundTypeSpaceBg,
+        common::SoundType::SoundTypeSpaceShoot,
+        common::SoundType::SoundTypeSpaceWordOut,
+        common::SoundType::SoundTypeSpacePlaneOut,
+        common::SoundType::SoundTypeSpaceBlast,
+        common::SoundType::SoundTypeUpgrade
+    };
+    for (const auto eType : arrSpace) {
+        registerSound(eType);
     }
 }
 
 void CAudioManager::play(common::SoundType soundType, bool bLoop) {
-    // ÊÕµ½Ö÷´°¿ÚÖ¸Áî£¬×ÔÉí·Ç×èÈû£¬°ÑÔËËã¶ª½ø¶àÏß³Ìµ÷¶È³Ø
+    // å‘å°„ä¿¡å·åˆ°å·¥ä½œçº¿ç¨‹åšé€»è¾‘è¿‡æ»¤ï¼Œå†è°ƒåº¦å›žä¸»çº¿ç¨‹æ‰§è¡Œ
     emit sigWorkerPlay(soundType, bLoop);
 }
 
@@ -129,11 +202,21 @@ void CAudioManager::stop(common::SoundType soundType) {
     emit sigWorkerStop(soundType);
 }
 
+void CAudioManager::pause(common::SoundType soundType) {
+    emit sigWorkerPause(soundType);
+}
+
+void CAudioManager::resume(common::SoundType soundType) {
+    emit sigWorkerResume(soundType);
+}
+
 void CAudioManager::executePlay(common::SoundType soundType, bool bLoop) {
-    // ½ÓÊÕµ½ÁË×ÓÏß³Ì¹ýÂËºóµÄ×îÖÕÖ¸Áî£¬°²È«²Ù×÷Ó²¼þ¶ÔÏó
-    if (!m_mapEffects.contains(soundType))
-    {
-        return;
+    // æŒ‰éœ€æ³¨å†Œï¼šé¦–æ¬¡æ’­æ”¾è¯¥ç±»åž‹éŸ³é¢‘æ—¶è‡ªåŠ¨åŠ è½½å¯¹åº”èµ„æº
+    if (!m_mapEffects.contains(soundType)) {
+        registerSound(soundType);
+        if (!m_mapEffects.contains(soundType)) {
+            return; // æ³¨å†Œå¤±è´¥ï¼ˆæœªçŸ¥çš„ soundTypeï¼‰
+        }
     }
 
     auto* pEffect = m_mapEffects.value(soundType);
@@ -145,7 +228,7 @@ void CAudioManager::executePlay(common::SoundType soundType, bool bLoop) {
         pEffect->play();
     }
     else {
-        // Èç¹û×ÊÔ´ÒòÎªÌ«¿¨»¹ÔÚ¼ÓÔØ£¬¼ÇÕËÑÓºó²¥·Å
+        // èµ„æºä»åœ¨è§£ç ä¸­ï¼Œæ ‡è®° pending å¾… statusChanged æ—¶è‡ªåŠ¨æ’­æ”¾
         pEffect->setProperty("pendingPlay", true);
         pEffect->setProperty("pendingLoop", bLoop);
     }
@@ -154,5 +237,19 @@ void CAudioManager::executePlay(common::SoundType soundType, bool bLoop) {
 void CAudioManager::executeStop(common::SoundType soundType) {
     if (m_mapEffects.contains(soundType)) {
         m_mapEffects.value(soundType)->stop();
+    }
+}
+
+void CAudioManager::executePause(common::SoundType soundType) {
+    // æš‚åœ: é™éŸ³ä½†ä¸åœæ­¢æ’­æ”¾ï¼Œä¿è¯ resume æ—¶ä»ŽåŽŸä½ç»§ç»­
+    if (m_mapEffects.contains(soundType)) {
+        m_mapEffects.value(soundType)->setMuted(true);
+    }
+}
+
+void CAudioManager::executeResume(common::SoundType soundType) {
+    // æ¢å¤: å–æ¶ˆé™éŸ³ï¼Œä»Žæš‚åœä½ç½®ç»§ç»­æ’­æ”¾
+    if (m_mapEffects.contains(soundType)) {
+        m_mapEffects.value(soundType)->setMuted(false);
     }
 }

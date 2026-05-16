@@ -1,8 +1,8 @@
 /* ----------------------------------------------
-//		ÎÄ¼þÃû£º		gamemanager.h
-//		´´½¨Õß£º		ouxinyu
-//		´´½¨Ê±¼ä£º	    2026-4-7
-//		¹¦ÄÜÃèÊö£º	    ÓÎÏ·¿ØÖÆ²ã£º¸ºÔðÁ÷³Ìµ÷¶ÈÓëÄ£Ê½ÇÐ»»
+//		ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½		gamemanager.h
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ß£ï¿½		ouxinyu
+//		ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ä£º	    2026-4-7
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	    ï¿½ï¿½Ï·ï¿½ï¿½ï¿½Æ²ã£ºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ìµï¿½ï¿½ï¿½ï¿½ï¿½Ä£Ê½ï¿½Ð»ï¿½
 // ----------------------------------------------*/
 #ifndef _TYPEGAME_GAMEMANAGER_H
 #define _TYPEGAME_GAMEMANAGER_H
@@ -16,18 +16,18 @@ namespace controller {
         explicit GameManager();
         ~GameManager();
 
-        // ½ûÓÃ¿½±´¹¹ÔìÓë¸³Öµ (·ûºÏ¹æ·¶ 11¡¢13)
+        // ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë¸³Öµ (ï¿½ï¿½ï¿½Ï¹æ·¶ 11ï¿½ï¿½13)
         GameManager(const GameManager&) = delete;
         GameManager& operator=(const GameManager&) = delete;
 
         /**
-         * @brief Ö´ÐÐÎÞUI×Ô¶¯»¯²âÊÔÂß¼­
-         * @param result °üº¬ÊäÈëÊä³öÂ·¾¶¼°ÓÎÏ·ÃûµÄ½âÎö½á¹û
+         * @brief Ö´ï¿½ï¿½ï¿½ï¿½UIï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½
+         * @param result ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï·ï¿½ï¿½ï¿½Ä½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
          */
-        static void runTestMode(const controller::ParserResult& result);
+        static bool runTestMode(const controller::ParserResult& result);
 
         /**
-         * @brief Æô¶¯Ö÷½çÃæ½øÈë³£¹æÓÎÏ·
+         * @brief ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë³£ï¿½ï¿½ï¿½ï¿½Ï·
          */
         static void runUIMode();
 

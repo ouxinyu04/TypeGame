@@ -1,12 +1,13 @@
 /* ----------------------------------------------
-//		ÎÄ¼şÃû£º		commandparser.h
-//		´´½¨Õß£º		ouxinyu
-//		´´½¨Ê±¼ä£º	2026-4-10
-//		¹¦ÄÜÃèÊö£º	ÃüÁîĞĞ²ÎÊı½âÎöÆ÷
+//		æ–‡ä»¶åï¼š		commandparser.h
+//		åˆ›å»ºè€…ï¼š		ouxinyu
+//		åˆ›å»ºæ—¶é—´ï¼š	2026-4-10
+//		åŠŸèƒ½æè¿°ï¼š	å‘½ä»¤è¡Œå‚æ•°è§£æ
 // ----------------------------------------------*/
 
 #include "commandparser.h"
 #include <iostream>
+#include <QDir>
 
 namespace controller {
 
@@ -24,7 +25,7 @@ namespace controller {
                     result.strInputFile = QString::fromLocal8Bit(argv[++i]);
                 }
                 else {
-                    std::cerr << "[Error] --input Ñ¡ÏîÈ±ÉÙÂ·¾¶²ÎÊı¡£" << std::endl;
+                    std::cerr << "[Error] --input option missing path argument." << std::endl;
                 }
             }
             else if (strArg == "--output") {
@@ -32,24 +33,33 @@ namespace controller {
                     result.strOutputFile = QString::fromLocal8Bit(argv[++i]);
                 }
                 else {
-                    std::cerr << "[Error] --output Ñ¡ÏîÈ±ÉÙÂ·¾¶²ÎÊı¡£" << std::endl;
+                    std::cerr << "[Error] --output option missing path argument." << std::endl;
                 }
             }
             else {
-                // ´¦Àí·ÇÑ¡Ïî²ÎÊı£¬Í¨³£µÚÒ»¸ö·ÇÑ¡Ïî²ÎÊıÊÓÎªÓÎÏ·Ãû³Æ
                 if (result.strGameName.isEmpty() && !strArg.startsWith("--")) {
                     result.strGameName = strArg;
                 }
             }
         }
 
-        // »ù´¡ºÏ·¨ĞÔĞ£ÑéÌáÊ¾
+        // strict validation for test mode
         if (result.bIsTestMode) {
-            if (result.strInputFile.isEmpty()) {
-                std::cerr << "[Warning] ²âÊÔÄ£Ê½ÒÑ¿ªÆô£¬µ«Î´Ìá¹© --input ÅäÖÃÎÄ¼ş¡£" << std::endl;
+            if (result.strGameName.isEmpty()) {
+                result.bIsValid = false;
+                result.strErrorMessage = "Missing <game_name>. Required: typegame.exe <game_name> --test --input <config> --output <result>";
+            } else if (result.strGameName != "apple" && result.strGameName != "space") {
+                result.bIsValid = false;
+                result.strErrorMessage = QString("Invalid game_name \"%1\". Only 'apple' or 'space' supported.").arg(result.strGameName);
+            } else if (result.strInputFile.isEmpty()) {
+                result.bIsValid = false;
+                result.strErrorMessage = "Missing --input <config_file> path.";
+            } else if (result.strOutputFile.isEmpty()) {
+                result.bIsValid = false;
+                result.strErrorMessage = "Missing --output <result_file> path.";
             }
-            if (result.strOutputFile.isEmpty()) {
-                std::cerr << "[Warning] ²âÊÔÄ£Ê½ÒÑ¿ªÆô£¬µ«Î´Ìá¹© --output ½á¹ûÊä³öÂ·¾¶¡£" << std::endl;
+            if (!result.bIsValid) {
+                std::cerr << "[Error] " << result.strErrorMessage.toStdString() << std::endl;
             }
         }
 

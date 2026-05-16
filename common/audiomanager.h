@@ -26,7 +26,13 @@ namespace common {
         SoundTypeBtnClick,
         SoundTypeType,
         SoundTypeGlide,
-        SoundTypeAppleBg
+        SoundTypeAppleBg,
+        SoundTypeSpaceBg,
+        SoundTypeSpaceShoot,
+        SoundTypeSpaceWordOut,
+        SoundTypeSpacePlaneOut,
+        SoundTypeSpaceBlast,
+        SoundTypeUpgrade
     };
 }
 
@@ -41,11 +47,15 @@ public:
 
     void onPlay(common::SoundType soundType, bool bLoop);
     void onStop(common::SoundType soundType);
+    void onPause(common::SoundType soundType);
+    void onResume(common::SoundType soundType);
 
 signals:
-    
+
     void sigDoPlay(common::SoundType soundType, bool bLoop);
     void sigDoStop(common::SoundType soundType);
+    void sigDoPause(common::SoundType soundType);
+    void sigDoResume(common::SoundType soundType);
 };
 
 /**
@@ -61,11 +71,20 @@ public:
 
     void play(common::SoundType soundType, bool bLoop = false);
     void stop(common::SoundType soundType);
+    void pause(common::SoundType soundType);
+    void resume(common::SoundType soundType);
+
+    // 按游戏类别按需加载音频资源
+    void ensureCommonSoundsLoaded();
+    void ensureAppleSoundsLoaded();
+    void ensureSpaceSoundsLoaded();
 
 signals:
     // 跨线程信号，用于驱动 Worker 的异步逻辑运算
     void sigWorkerPlay(common::SoundType soundType, bool bLoop);
     void sigWorkerStop(common::SoundType soundType);
+    void sigWorkerPause(common::SoundType soundType);
+    void sigWorkerResume(common::SoundType soundType);
 
 private:
     explicit CAudioManager(QObject* pParent = nullptr);
@@ -74,7 +93,11 @@ private:
     // 槽函数
     void executePlay(common::SoundType soundType, bool bLoop);
     void executeStop(common::SoundType soundType);
-    void initPreload(); 
+    void executePause(common::SoundType soundType);
+    void executeResume(common::SoundType soundType);
+    void initPreload();
+    void registerSound(common::SoundType soundType);
+    [[nodiscard]] static auto getSoundPath(common::SoundType soundType) -> QString;
 
     static CAudioManager* s_pInstance;
 

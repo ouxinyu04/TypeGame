@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>assets/Apple/Images/APPLE_BACKGROUND.png</file>
+        <file>assets/Apple/Images/APPLE_MAINMENU_BG.png</file>
         <file>assets/Apple/Images/APPLE_NORMAL.png</file>
         <file>assets/Apple/Images/APPLE_SMALL.png</file>
         <file>assets/Apple/Images/APPLE_BAD.png</file>
@@ -19,6 +20,7 @@
         <file>assets/Common/Images/MAIN_DLG_EXIT.png</file>
         <file>assets/Common/Images/MAIN_DLG_REPLAY.png</file>
         <file>assets/Common/Images/CANCEL.png</file>
+        <file>assets/Common/Images/CLASSIC_MENU.png</file>
         <file>assets/Common/Images/OK.png</file>
         <file>assets/Common/Images/DEFAULT.png</file>
         <file>assets/Common/Images/SLIDER_SLIDER.png</file>
@@ -32,5 +34,41 @@
         <file>assets/Common/Sounds/BTN_CLICK.wav</file>
         <file>assets/Common/Sounds/GLIDE.wav</file>
         <file>assets/Common/Sounds/TYPE.wav</file>
+        <file>assets/Space/Sounds/SPACE_BG.wav</file>
+        <file>assets/Space/Sounds/SPACE_SHOOT.wav</file>
+        <file>assets/Space/Sounds/SPACE_WORDOUT.wav</file>
+        <file>assets/Space/Sounds/SPACE_PLANEOUT.wav</file>
+        <file>assets/Space/Sounds/SPACE_BLAST.wav</file>
+        <file>assets/Space/Sounds/UPGRADE.wav</file>
+        <file>assets/Space/Images/SPACE_MAINMENU_BG.png</file>
+        <file>assets/Space/Images/SPACE_START.png</file>
+        <file>assets/Space/Images/SPACE_HISCORE.png</file>
+        <file>assets/Space/Images/SPACE_OPTION.png</file>
+        <file>assets/Space/Images/SPACE_EXIT.png</file>
+        <file>assets/Space/Images/SPACE_HISCORE_BG.png</file>
+        <file>assets/Space/Images/SPACE_BACKGROUND.png</file>
+        <file>assets/Space/Images/SPACE_STARS.png</file>
+        <file>assets/Space/Images/SPACE_SHIP.png</file>
+        <file>assets/Space/Images/SPACE_ENEMY_0.png</file>
+        <file>assets/Space/Images/SPACE_ENEMY_4.png</file>
+        <file>assets/Space/Images/SPACE_BOMB.png</file>
+        <file>assets/Space/Images/SPACE_EXPLOSION_0.png</file>
+        <file>assets/Space/Images/SPACE_LABEL_SCORE.png</file>
+        <file>assets/Space/Images/SPACE_LABEL_LIFE.png</file>
+        <file>assets/Space/Images/SPACE_LIFE.png</file>
+        <file>assets/Space/Images/SPACE_LIFE_OVER.png</file>
+        <file>assets/Space/Images/SPACE_LABEL_TIME.png</file>
+        <file>assets/Space/Images/CHECKBOX_BUTTON.png</file>
+        <file>assets/Space/Images/SPACE_CAPTION_BACK.png</file>
+        <file>assets/Space/Images/APPLE_SETUP.png</file>
+        <file>assets/Space/Images/SPACE_RETURN.png</file>
+        <file>assets/Police/Images/POLICE_MAINMENU_BG.png</file>
+        <file>assets/Mole/Images/MOLE_BACKGROUND.png</file>
+        <file>assets/Frog/Images/FROG_BACKGROUND.png</file>
+        <file>assets/Space/Images/SPACE_CHOICE.png</file>
+        <file>assets/Apple/Images/APPLE_CHOICE.png</file>
+        <file>assets/Frog/Images/FROG_CHOICE.png</file>
+        <file>assets/Mole/Images/MOLE_CHOICE.png</file>
+        <file>assets/Police/Images/POLICE_CHOICE.png</file>
     </qresource>
 </RCC>

@@ -10,7 +10,8 @@
 - Use minimal changes approach (do not over-refactor)
 - Keep comments minimal, no emojis allowed
 - Do not use “teacher-style narration” in comments or explanations
-- Test results must only report pass/fail counts, no per-case breakdown
+- High score persistence should use a local JSON file (no SQL database). If time is tight, implement memory-only storage first as a placeholder.
+- In GUI/Debug mode, output mandatory [API LOG] markers to console for verification. In CLI mode, maintain minimal JSON output.
 - Do not proactively suggest optimizations unless explicitly requested or required to proceed
 
 ---
@@ -28,7 +29,7 @@ C++ Qt application with third-party dependencies managed via vcpkg
   D:\QtProject\thirdparty_install\vcpkg\installed\x64-windows
 - vcpkg-based dependency system (not official Qt installation)
 - No database
-- No network communication
+- No network communication EXCEPT for the specific LLM API integration for word generation.
 - Single-user project (no collaboration system required)
 
 ---

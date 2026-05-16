@@ -11,6 +11,7 @@
 
 #include <QApplication>
 #include <QTranslator>
+#include <QDebug>
 #include <iostream>
 
 // 包含 Windows API 头文件，用于动态接管控制台
@@ -22,6 +23,7 @@
 #include "controller/commandparser.h"
 
 int main(int argc, char* argv[]) {
+    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
     QApplication app(argc, argv);
 
     // 1. 解析命令行参数
@@ -51,13 +53,17 @@ int main(int argc, char* argv[]) {
             }
         }
 #endif
+        qInstallMessageHandler([](QtMsgType, const QMessageLogContext&, const QString& msg) {
+            std::cout << msg.toStdString() << std::endl;
+        });
+
         std::cout << "\n========================================" << std::endl;
         std::cout << "[Info] Entering test mode for game: " << objResult.strGameName.toStdString() << std::endl;
 
-        controller::GameManager::runTestMode(objResult);
+        bool bSuccess = controller::GameManager::runTestMode(objResult);
 
         std::cout << "========================================" << std::endl;
-        return 0; // 测试结束，直接退出进程
+        return bSuccess ? 0 : 1; // 成功返回 0，失败返回非 0
     }
     else {
         controller::GameManager::runUIMode();

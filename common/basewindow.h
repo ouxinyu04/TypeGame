@@ -1,8 +1,8 @@
 /* ----------------------------------------------
-//		ÎÄ¼şÃû£º		basewindow.h
-//		´´½¨Õß£º		ouxinyu
-//		´´½¨Ê±¼ä£º	2026-4-7
-//		¹¦ÄÜÃèÊö£º	´°¿ÚµÄÍ¨ÓÃÊôĞÔ
+//		ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½		basewindow.h
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ß£ï¿½		ouxinyu
+//		ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ä£º	2026-4-7
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	ï¿½ï¿½ï¿½Úµï¿½Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // ----------------------------------------------*/
 
 #ifndef  TYPEGAME_BASEWINDOW_H
@@ -10,14 +10,27 @@
 
 #include <QWidget>
 #include <QString>
-#include <QSize> 
+#include <QSize>
+#include <QPixmap>
+#include <QPixmapCache>
 #include <cstdint>
+
+// QPixmap::load() å¸¦ QPixmapCache ç¼“å­˜ï¼šé¦–æ¬¡ä» qrc è§£ç åå­˜å…¥ç¼“å­˜ï¼Œ
+// åç»­åŒåè·¯å¾„ç›´æ¥å‘½ä¸­ç¼“å­˜ï¼Œè·³è¿‡ PNG è§£ç ï¼Œæ˜¾è‘—é™ä½å­æ¸¸æˆå†·å¯åŠ¨å»¶è¿Ÿ
+inline void loadCachedPixmap(QPixmap& pix, const QString& strPath) {
+    if (!QPixmapCache::find(strPath, &pix)) {
+        pix.load(strPath);
+        if (!pix.isNull()) {
+            QPixmapCache::insert(strPath, pix);
+        }
+    }
+}
 
 namespace common {
 	enum class ButtonSoundType :std::uint8_t{
-		Normal,         // ÆÕÍ¨°´Å¥
-		Animated,       // ¶¯»­°´Å¥
-		GameSelect      // ÓÎÏ·Ñ¡Ôñ°´Å¥
+		Normal,         // ï¿½ï¿½Í¨ï¿½ï¿½Å¥
+		Animated,       // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å¥
+		GameSelect      // ï¿½ï¿½Ï·Ñ¡ï¿½ï¿½Å¥
 	};
 
 	class BaseWindow : public QWidget {

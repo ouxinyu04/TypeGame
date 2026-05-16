@@ -1,8 +1,8 @@
 /* ----------------------------------------------
-//		ÎÄ¼þÃû£º		commandparser.h
-//		´´½¨Õß£º		ouxinyu
-//		´´½¨Ê±¼ä£º	2026-4-10
-//		¹¦ÄÜÃèÊö£º	ÃüÁîÐÐ²ÎÊý½âÎöÆ÷
+//		ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½		commandparser.h
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ß£ï¿½		ouxinyu
+//		ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ä£º	2026-4-10
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	ï¿½ï¿½ï¿½ï¿½ï¿½Ð²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // ----------------------------------------------*/
 
 #ifndef _TYPEGAME_COMMANDPARSER_H
@@ -18,9 +18,11 @@ namespace controller {
         bool bIsTestMode;
         QString strInputFile;
         QString strOutputFile;
+        bool bIsValid;
+        QString strErrorMessage;
 
         ParserResult()
-            : bIsTestMode(false) {
+            : bIsTestMode(false), bIsValid(true) {
         }
     };
 
@@ -31,10 +33,10 @@ namespace controller {
         CommandParser& operator=(const CommandParser&) = delete;
 
         /**
-         * @brief ½âÎöÃüÁîÐÐ²ÎÊý
-         * @param argc ²ÎÊý¸öÊý
-         * @param argv ²ÎÊýÁÐ±í
-         * @return ParserResult ½âÎö½á¹û½á¹¹Ìå
+         * @brief ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð²ï¿½ï¿½ï¿½
+         * @param argc ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+         * @param argv ï¿½ï¿½ï¿½ï¿½ï¿½Ð±ï¿½
+         * @return ParserResult ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½
          */
         static ParserResult parse(int argc, char* argv[]);
     };

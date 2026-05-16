@@ -5,12 +5,15 @@
 #include "../common/audiomanager.h"
 #include "../common/logmanager.h"
 #include "../common/trackmanager.h"
+#include "../common/clisilent.h"
+
+#define CLI_COUT if (!common::g_bCliSilent) std::cout
 
 namespace games {
     AppleGame::AppleGame()
     {
         m_objStatus = model::GameState::StatusReady;
-        std::cout << "Õü¾ÈÆ»¹ûÂß¼­²ãÒÑ³õÊ¼»¯£¡\n";
+        CLI_COUT << "ï¿½ï¿½ï¿½ï¿½Æ»ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½Ñ³ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½\n";
     }
 
     AppleGame::~AppleGame() = default;
@@ -25,7 +28,7 @@ namespace games {
         setupLevelParams();
 
         m_objStatus = model::GameState::StatusRunning;
-        std::cout << "¿ªÊ¼Õü¾ÈÆ»¹ûÓÎÏ·,µ±Ç°µÈ¼¶:\n" << m_iCurrentLevel << "\n";
+        CLI_COUT << "ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½Æ»ï¿½ï¿½ï¿½ï¿½Ï·,ï¿½ï¿½Ç°ï¿½È¼ï¿½:\n" << m_iCurrentLevel << "\n";
     }
 
     void AppleGame::setupLevelParams() {
@@ -57,7 +60,7 @@ namespace games {
             if (apple->m_fPosY >= s_fGroundY) {
                 apple->m_bIsBad = true;
                 m_iFailedCount++;
-                std::cout << "Æ»¹ûÂäµØ£¬Ê§°ÜÊý: " << m_iFailedCount << "\n";
+                CLI_COUT << "Æ»ï¿½ï¿½ï¿½ï¿½Ø£ï¿½Ê§ï¿½ï¿½ï¿½ï¿½: " << m_iFailedCount << "\n";
                 if (m_iFailedCount >= m_iMaxFails) {
                     gameOver();
                 }
@@ -96,12 +99,12 @@ namespace games {
         model::AppleType eType = model::AppleType::Normal;
         if (rand() % s_iChanceDenominator < s_iSmallAppleChance) {
             eType = model::AppleType::Small;
-            std::cout << "Éú³ÉÒþ²ØÐ¡Æ»¹û:" << cNewLetter << "\n";
+            CLI_COUT << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¡Æ»ï¿½ï¿½:" << cNewLetter << "\n";
         }
 
         auto newApple = std::make_shared<model::AppleEntity>(cNewLetter, model::Position{ fPosX, s_fSpawnInitialY }, eType);
         m_vecApples.push_back(newApple);
-        std::cout << "Éú³ÉÐÂÆ»¹û:" << cNewLetter << "\n";
+        CLI_COUT << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ»ï¿½ï¿½:" << cNewLetter << "\n";
     }
 
     void AppleGame::checkKey(char cKey) {
@@ -118,7 +121,7 @@ namespace games {
 
                 m_fBasketX = pApple->m_fPosX;
 
-                std::cout << "»÷ÖÐ£¡µ±Ç°³É¹¦: " << m_iSuccessCount << "/" << m_iTargetScore << "\n";
+                CLI_COUT << "ï¿½ï¿½ï¿½Ð£ï¿½ï¿½ï¿½Ç°ï¿½É¹ï¿½: " << m_iSuccessCount << "/" << m_iTargetScore << "\n";
 
                 if (m_iSuccessCount >= m_iTargetScore) {
                     nextLevel();
@@ -132,10 +135,10 @@ namespace games {
         if (m_iCurrentLevel < s_iMaxLevel) {
             m_iCurrentLevel++;
             setupLevelParams();
-            std::cout << "¹§Ï²¹ý¹Ø£¡½øÈë Level " << m_iCurrentLevel << "\n";
+            CLI_COUT << "ï¿½ï¿½Ï²ï¿½ï¿½ï¿½Ø£ï¿½ï¿½ï¿½ï¿½ï¿½ Level " << m_iCurrentLevel << "\n";
         }
         else {
-            std::cout << "ÓÎÏ·Í¨¹Ø£¡ÄãÕü¾ÈÁËËùÓÐµÄÆ»¹û£¡\n";
+            CLI_COUT << "ï¿½ï¿½Ï·Í¨ï¿½Ø£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ðµï¿½Æ»ï¿½ï¿½ï¿½ï¿½\n";
             m_objStatus = model::GameState::StatusReady;
         }
     }
@@ -147,28 +150,28 @@ namespace games {
     }
 
     void AppleGame::gameOver() {
-        std::cout << "Ê§°Ü´ÎÊý¹ý¶à£¬Game Over!\n";
+        CLI_COUT << "Ê§ï¿½Ü´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à£¬Game Over!\n";
         m_objStatus = model::GameState::StatusGameOver;
     }
 
     void AppleGame::pauseGame() {
         if (m_objStatus == model::GameState::StatusRunning) {
             m_objStatus = model::GameState::StatusPaused;
-            std::cout << "ÓÎÏ·ÒÑÔÝÍ£\n";
+            CLI_COUT << "ï¿½ï¿½Ï·ï¿½ï¿½ï¿½ï¿½Í£\n";
         }
     }
 
     void AppleGame::resumeGame() {
         if (m_objStatus == model::GameState::StatusPaused) {
             m_objStatus = model::GameState::StatusRunning;
-            std::cout << "ÓÎÏ·»Ö¸´ÔËÐÐ\n";
+            CLI_COUT << "ï¿½ï¿½Ï·ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½\n";
         }
     }
 
     void AppleGame::endGame() {
         if (m_objStatus == model::GameState::StatusRunning || m_objStatus == model::GameState::StatusPaused) {
             m_objStatus = model::GameState::StatusGameOver;
-            std::cout << "ÓÎÏ·±»½áÊø\n";
+            CLI_COUT << "ï¿½ï¿½Ï·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n";
         }
     }
 
@@ -176,13 +179,13 @@ namespace games {
         if (m_objStatus == model::GameState::StatusConfirmExit) { return; }
         m_ePreConfirmState = m_objStatus;
         m_objStatus = model::GameState::StatusConfirmExit;
-        std::cout << "Âß¼­²ã£ºÇëÇóÍË³ö£¬½øÈëÈ·ÈÏ×´Ì¬\n";
+        CLI_COUT << "ï¿½ß¼ï¿½ï¿½ã£ºï¿½ï¿½ï¿½ï¿½ï¿½Ë³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È·ï¿½ï¿½×´Ì¬\n";
     }
 
     void AppleGame::cancelExit() {
         if (m_objStatus == model::GameState::StatusConfirmExit) {
             m_objStatus = m_ePreConfirmState;
-            std::cout << "Âß¼­²ã£ºÈ¡ÏûÍË³ö£¬»Ö¸´×´Ì¬\n";
+            CLI_COUT << "ï¿½ß¼ï¿½ï¿½ã£ºÈ¡ï¿½ï¿½ï¿½Ë³ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½×´Ì¬\n";
         }
     }
 }

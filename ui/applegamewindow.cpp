@@ -133,17 +133,17 @@ namespace ui
 
 		setMouseTracking(true);
 
-		m_pixmapBg.load(":/assets/Apple/Images/APPLE_BACKGROUND.png");
-		m_pixmapAppleNormal.load(":/assets/Apple/Images/APPLE_NORMAL.png");
-		m_pixmapAppleSmall.load(":/assets/Apple/Images/APPLE_SMALL.png");
-		m_pixmapAppleBad.load(":/assets/Apple/Images/APPLE_BAD.png");
-		m_pixmapAppleBasket.load(":/assets/Apple/Images/APPLE_BASKET.png");
-		m_pixmapSetupBg.load(":/assets/Apple/Images/APPLE_SETUP.png");
-		m_pixmapSliderBg.load(":/assets/Common/Images/SLIDER_BG.png");
-		m_pixmapLevelBg.load(":/assets/Apple/Images/APPLE_DLG_BG.png");
-		m_pixmapLevelReplay.load(":/assets/Apple/Images/APPLE_DLG_REPLAY.png");
-		m_pixmapLevelNext.load(":/assets/Apple/Images/APPLE_DLG_NEXT.png");
-		m_pixmapLevelEnd.load(":/assets/Apple/Images/APPLE_DLG_END.png");
+		loadCachedPixmap(m_pixmapBg, ":/assets/Apple/Images/APPLE_BACKGROUND.png");
+		loadCachedPixmap(m_pixmapAppleNormal, ":/assets/Apple/Images/APPLE_NORMAL.png");
+		loadCachedPixmap(m_pixmapAppleSmall, ":/assets/Apple/Images/APPLE_SMALL.png");
+		loadCachedPixmap(m_pixmapAppleBad, ":/assets/Apple/Images/APPLE_BAD.png");
+		loadCachedPixmap(m_pixmapAppleBasket, ":/assets/Apple/Images/APPLE_BASKET.png");
+		loadCachedPixmap(m_pixmapSetupBg, ":/assets/Apple/Images/APPLE_SETUP.png");
+		loadCachedPixmap(m_pixmapSliderBg, ":/assets/Common/Images/SLIDER_BG.png");
+		loadCachedPixmap(m_pixmapLevelBg, ":/assets/Apple/Images/APPLE_DLG_BG.png");
+		loadCachedPixmap(m_pixmapLevelReplay, ":/assets/Apple/Images/APPLE_DLG_REPLAY.png");
+		loadCachedPixmap(m_pixmapLevelNext, ":/assets/Apple/Images/APPLE_DLG_NEXT.png");
+		loadCachedPixmap(m_pixmapLevelEnd, ":/assets/Apple/Images/APPLE_DLG_END.png");
 
 		QPixmap fullSlider(":/assets/Common/Images/SLIDER_SLIDER.png");
 		if (!fullSlider.isNull())
@@ -166,36 +166,14 @@ namespace ui
 			m_pGameLogic->startGame();
 		}
 
-		CAudioManager::getInstance()->play(common::SoundType::SoundTypeAppleBg, true);
 		m_iTimerId = startTimer(TIMER_INTERVAL);
 		setFocusPolicy(Qt::StrongFocus);
 
-		auto logDiag = [](const QString& msg) -> void {
-			QFile file("audio_diag.txt");
-			if (file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
-				file.write((msg + "\n").toUtf8());
-				file.close();
-			}
-			};
-
-		auto* pMainEffect = new QSoundEffect(this);
-		pMainEffect->setSource(QUrl("qrc:/assets/Common/Sounds/BTN_CLICK.wav"));
-		QObject::connect(pMainEffect, &QSoundEffect::statusChanged, [pMainEffect, logDiag]() -> void
-			{
-				if (pMainEffect->status() == QSoundEffect::Ready)
-				{
-					pMainEffect->play();
-					logDiag("[AudioDiag] 主线程播放触发成功！状态: Ready");
-				}
-				else if (pMainEffect->status() == QSoundEffect::Error)
-				{
-					logDiag("[AudioDiag] 主线程发生 Error！");
-				}
-			});
 	}
 
 	AppleGameWindow::~AppleGameWindow()
 	{
+		CAudioManager::getInstance()->stop(common::SoundType::SoundTypeAppleBg);
 		if (m_iTimerId != 0)
 		{
 			killTimer(m_iTimerId);
@@ -353,6 +331,7 @@ namespace ui
 		if (m_bShowSetupDialog && pEvent->key() == Qt::Key_Escape)
 		{
 			m_bShowSetupDialog = false;
+			CAudioManager::getInstance()->resume(common::SoundType::SoundTypeAppleBg);
 			m_pGameLogic->resumeGame();
 			update();
 			return;
@@ -573,11 +552,17 @@ namespace ui
 		switch (eType)
 		{
 		case ButtonType::BtnStart:
-			CAudioManager::getInstance()->play(common::SoundType::SoundTypeAppleBg, true);
-			if (m_pGameLogic->getGameStatus() == model::GameState::StatusPaused) { m_pGameLogic->resumeGame(); }
-			else { m_pGameLogic->startGame(); }
+			if (m_pGameLogic->getGameStatus() == model::GameState::StatusPaused) {
+				CAudioManager::getInstance()->resume(common::SoundType::SoundTypeAppleBg);
+				m_pGameLogic->resumeGame();
+			} else {
+				CAudioManager::getInstance()->play(common::SoundType::SoundTypeAppleBg, true);
+				m_pGameLogic->startGame();
+			}
 			this->setFocus(); break;
-		case ButtonType::BtnPause: m_pGameLogic->pauseGame(); break;
+		case ButtonType::BtnPause:
+			CAudioManager::getInstance()->pause(common::SoundType::SoundTypeAppleBg);
+			m_pGameLogic->pauseGame(); break;
 		case ButtonType::BtnEnd: CAudioManager::getInstance()->stop(common::SoundType::SoundTypeAppleBg); m_pGameLogic->endGame(); break;
 		case ButtonType::BtnSetup:
 			m_bShowApplyConfirm = false;
@@ -588,22 +573,33 @@ namespace ui
 				m_vecSliders[1].m_iCurrentValue = cfg.iTargetScore;
 				m_vecSliders[2].m_iCurrentValue = cfg.iMaxFails;
 				for (auto& slider : m_vecSliders) { updateSliderHandlePos(slider); }
-				m_bShowSetupDialog = true; m_pGameLogic->pauseGame();
+				m_bShowSetupDialog = true;
+				CAudioManager::getInstance()->pause(common::SoundType::SoundTypeAppleBg);
+				m_pGameLogic->pauseGame();
 			} break;
-		case ButtonType::BtnSetupCancel: m_bShowSetupDialog = false; m_pGameLogic->resumeGame(); this->setFocus(); break;
+		case ButtonType::BtnSetupCancel:
+			m_bShowSetupDialog = false;
+			CAudioManager::getInstance()->resume(common::SoundType::SoundTypeAppleBg);
+			m_pGameLogic->resumeGame(); this->setFocus(); break;
 		case ButtonType::BtnSetupOk:
 			if ((m_vecSliders[0].m_iCurrentValue != m_objConfigSnapshot.iLevel) || (m_vecSliders[1].m_iCurrentValue != m_objConfigSnapshot.iTargetScore) || (m_vecSliders[2].m_iCurrentValue != m_objConfigSnapshot.iMaxFails))
 			{
 				m_bShowApplyConfirm = true;
 			}
-			else { m_bShowSetupDialog = false; m_pGameLogic->resumeGame(); this->setFocus(); } break;
+			else {
+				m_bShowSetupDialog = false;
+				CAudioManager::getInstance()->resume(common::SoundType::SoundTypeAppleBg);
+				m_pGameLogic->resumeGame(); this->setFocus();
+			} break;
 		case ButtonType::BtnSetupApplyYes:
 		{
 			common::AppleGameConfig newCfg;
 			newCfg.iLevel = m_vecSliders[0].m_iCurrentValue;
 			newCfg.iTargetScore = m_vecSliders[1].m_iCurrentValue;
 			newCfg.iMaxFails = m_vecSliders[2].m_iCurrentValue;
-			m_pGameLogic->setConfig(newCfg); m_pGameLogic->startGame();
+			m_pGameLogic->setConfig(newCfg);
+			CAudioManager::getInstance()->play(common::SoundType::SoundTypeAppleBg, true);
+			m_pGameLogic->startGame();
 		}
 		m_bShowApplyConfirm = m_bShowSetupDialog = false; this->setFocus(); break;
 		case ButtonType::BtnSetupApplyNo: m_bShowApplyConfirm = false; break;
@@ -613,15 +609,25 @@ namespace ui
 			for (auto& slider : m_vecSliders) { updateSliderHandlePos(slider); } break;
 		case ButtonType::BtnExit: m_pGameLogic->requestExit(); break;
 		case ButtonType::BtnDlgReplay: m_pGameLogic->cancelExit(); this->setFocus(); break;
-		case ButtonType::BtnDlgExit: this->close(); break;
-		case ButtonType::BtnLevelReplay: m_bShowLevelCompleteDlg = false; m_pGameLogic->startGame(); this->setFocus(); break;
+		case ButtonType::BtnDlgExit:
+			CAudioManager::getInstance()->stop(common::SoundType::SoundTypeAppleBg);
+			this->close(); break;
+		case ButtonType::BtnLevelReplay:
+			m_bShowLevelCompleteDlg = false;
+			CAudioManager::getInstance()->play(common::SoundType::SoundTypeAppleBg, true);
+			m_pGameLogic->startGame(); this->setFocus(); break;
 		case ButtonType::BtnLevelNext:
 		{
 			//【修改49：替换升级逻辑中的魔法上限】
 			m_bShowLevelCompleteDlg = false; auto cfg = m_pGameLogic->getConfig();
-			cfg.iLevel = std::min(cfg.iLevel + 1, MAX_LEVEL); m_pGameLogic->setConfig(cfg); m_pGameLogic->startGame();
+			cfg.iLevel = std::min(cfg.iLevel + 1, MAX_LEVEL); m_pGameLogic->setConfig(cfg);
+			CAudioManager::getInstance()->play(common::SoundType::SoundTypeAppleBg, true);
+			m_pGameLogic->startGame();
 		} this->setFocus(); break;
-		case ButtonType::BtnLevelEnd: m_bShowLevelCompleteDlg = false; m_pGameLogic->endGame(); break;
+		case ButtonType::BtnLevelEnd:
+			m_bShowLevelCompleteDlg = false;
+			CAudioManager::getInstance()->stop(common::SoundType::SoundTypeAppleBg);
+			m_pGameLogic->endGame(); break;
 		default: break;
 		}
 		update();

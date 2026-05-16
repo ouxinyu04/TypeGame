@@ -1,8 +1,8 @@
 /* ----------------------------------------------
-//		ÎÄ¼þÃû£º		mainwindow.h
-//		´´½¨Õß£º		ouxinyu
-//		´´½¨Ê±¼ä£º	2026-4-7
-//		¹¦ÄÜÃèÊö£º	ÓÎÏ·Æô¶¯Ö÷´°¿Ú
+//		ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½		mainwindow.h
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ß£ï¿½		ouxinyu
+//		ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ä£º	2026-4-7
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	ï¿½ï¿½Ï·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // ----------------------------------------------*/
 
 #ifndef TYPEGAME_MAINWINDOW_H
@@ -21,6 +21,7 @@ namespace ui {
 		~MainWindow() override = default;
 
 		void onAppleGameBtnClicked();
+		void onSpaceGameBtnClicked();
 
 	private:
 		void setupUI();
@@ -31,7 +32,7 @@ namespace ui {
 		static constexpr int s_iLayoutSpacing = 50;
 		static constexpr int s_iButtonMinHeight = 50;
 
-		// Qt µÄ¿Ø¼þÖ¸Õë
+		// Qt ï¿½Ä¿Ø¼ï¿½Ö¸ï¿½ï¿½
 		QPushButton* m_btnAppleGame{ nullptr };
 		QPushButton* m_btnSpaceGame{ nullptr };
 		QPushButton* m_btnExit{ nullptr };

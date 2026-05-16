@@ -15,6 +15,7 @@ set(CORE_HDR_FILES
     "common/trackmanager.h"
     "common/random.h"
     "common/timer.h"
+    "common/wordprovider.h"
     "controller/commandparser.h"
     "controller/gamemanager.h"
     "games/applegame.h"
@@ -39,7 +40,11 @@ set(CORE_SRC_FILES
 set(UI_CORE_FILES
     "common/basewindow.cpp"
     "ui/applegamewindow.cpp"
+    "ui/mainmenuwindow.cpp"
+    "ui/gamecardwidget.cpp"
     "ui/mainwindow.cpp"
+    "ui/spacegamewindow.cpp"
+
 )
 
 set(UI_SRC_FILES
@@ -52,11 +57,12 @@ set(UI_SRC_FILES
 add_library(TypeGame07_Lib STATIC ${CORE_SRC_FILES} ${CORE_HDR_FILES})
 
 # 修正：将库名统一为 TypeGame07_Lib
-target_link_libraries(TypeGame07_Lib PUBLIC 
-    Qt5::Core 
-    Qt5::Gui 
-    Qt5::Widgets 
+target_link_libraries(TypeGame07_Lib PUBLIC
+    Qt5::Core
+    Qt5::Gui
+    Qt5::Widgets
     Qt5::Multimedia
+    Qt5::Network
 )
 
 target_include_directories(TypeGame07_Lib PUBLIC 
