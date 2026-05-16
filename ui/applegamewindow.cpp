@@ -14,6 +14,7 @@
 #include <QSoundEffect>
 #include <Thread>
 #include <QThread>
+#include <QTimer>
 
 #pragma execution_character_set("utf-8")
 
@@ -128,38 +129,44 @@ namespace ui
 		: common::BaseWindow(pParent),
 		m_pGameLogic(std::make_unique<games::AppleGame>())
 	{
-		setFixedSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+		// 使用最小尺寸而非固定尺寸，使系统标题栏的最大化按钮可用
+		setMinimumSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+		resize(WINDOW_WIDTH, WINDOW_HEIGHT);
 		setWindowTitle(tr("拯救苹果"));
 
 		setMouseTracking(true);
 
+		// 仅同步加载首屏必需的背景，其它资源延迟加载，避免冷启白屏
 		loadCachedPixmap(m_pixmapBg, ":/assets/Apple/Images/APPLE_BACKGROUND.png");
-		loadCachedPixmap(m_pixmapAppleNormal, ":/assets/Apple/Images/APPLE_NORMAL.png");
-		loadCachedPixmap(m_pixmapAppleSmall, ":/assets/Apple/Images/APPLE_SMALL.png");
-		loadCachedPixmap(m_pixmapAppleBad, ":/assets/Apple/Images/APPLE_BAD.png");
 		loadCachedPixmap(m_pixmapAppleBasket, ":/assets/Apple/Images/APPLE_BASKET.png");
-		loadCachedPixmap(m_pixmapSetupBg, ":/assets/Apple/Images/APPLE_SETUP.png");
-		loadCachedPixmap(m_pixmapSliderBg, ":/assets/Common/Images/SLIDER_BG.png");
-		loadCachedPixmap(m_pixmapLevelBg, ":/assets/Apple/Images/APPLE_DLG_BG.png");
-		loadCachedPixmap(m_pixmapLevelReplay, ":/assets/Apple/Images/APPLE_DLG_REPLAY.png");
-		loadCachedPixmap(m_pixmapLevelNext, ":/assets/Apple/Images/APPLE_DLG_NEXT.png");
-		loadCachedPixmap(m_pixmapLevelEnd, ":/assets/Apple/Images/APPLE_DLG_END.png");
-
-		QPixmap fullSlider(":/assets/Common/Images/SLIDER_SLIDER.png");
-		if (!fullSlider.isNull())
-		{
-			const int iSingleWidth = fullSlider.width() / 2;
-			const int iHeight = fullSlider.height();
-
-			m_pixmapSliderHandleNormal = fullSlider.copy(0, 0, iSingleWidth, iHeight);
-			m_pixmapSliderHandleHover = fullSlider.copy(iSingleWidth, 0, iSingleWidth, iHeight);
-		}
-
 		initButtons();
 		initDialogButtons();
-		initSetupButtons();
-		initSliders();
-		initLevelCompleteButtons();
+
+		QTimer::singleShot(0, this, [this]() {
+			loadCachedPixmap(m_pixmapAppleNormal, ":/assets/Apple/Images/APPLE_NORMAL.png");
+			loadCachedPixmap(m_pixmapAppleSmall, ":/assets/Apple/Images/APPLE_SMALL.png");
+			loadCachedPixmap(m_pixmapAppleBad, ":/assets/Apple/Images/APPLE_BAD.png");
+			loadCachedPixmap(m_pixmapSetupBg, ":/assets/Apple/Images/APPLE_SETUP.png");
+			loadCachedPixmap(m_pixmapSliderBg, ":/assets/Common/Images/SLIDER_BG.png");
+			loadCachedPixmap(m_pixmapLevelBg, ":/assets/Apple/Images/APPLE_DLG_BG.png");
+			loadCachedPixmap(m_pixmapLevelReplay, ":/assets/Apple/Images/APPLE_DLG_REPLAY.png");
+			loadCachedPixmap(m_pixmapLevelNext, ":/assets/Apple/Images/APPLE_DLG_NEXT.png");
+			loadCachedPixmap(m_pixmapLevelEnd, ":/assets/Apple/Images/APPLE_DLG_END.png");
+
+			QPixmap fullSlider(":/assets/Common/Images/SLIDER_SLIDER.png");
+			if (!fullSlider.isNull())
+			{
+				const int iSingleWidth = fullSlider.width() / 2;
+				const int iHeight = fullSlider.height();
+				m_pixmapSliderHandleNormal = fullSlider.copy(0, 0, iSingleWidth, iHeight);
+				m_pixmapSliderHandleHover = fullSlider.copy(iSingleWidth, 0, iSingleWidth, iHeight);
+			}
+
+			initSetupButtons();
+			initSliders();
+			initLevelCompleteButtons();
+			update();
+		});
 
 		if (m_pGameLogic != nullptr)
 		{
@@ -237,8 +244,6 @@ namespace ui
 		drawApples(windowPainter);
 		drawBasket(windowPainter);
 		drawScore(windowPainter);
-		drawConfirmDialog(windowPainter);
-		drawSetupDialog(windowPainter);
 		drawLevelCompleteDialog(windowPainter);
 
 		drawButtons(windowPainter);
@@ -328,6 +333,14 @@ namespace ui
 
 	void AppleGameWindow::keyPressEvent(QKeyEvent* pEvent)
 	{
+		// F11 全屏切换在所有状态均可用
+		if (pEvent->key() == Qt::Key_F11)
+		{
+			if (isFullScreen()) { showNormal(); setMinimumSize(WINDOW_WIDTH, WINDOW_HEIGHT); resize(WINDOW_WIDTH, WINDOW_HEIGHT); }
+			else { setMinimumSize(0, 0); setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX); showFullScreen(); }
+			return;
+		}
+
 		if (m_bShowSetupDialog && pEvent->key() == Qt::Key_Escape)
 		{
 			m_bShowSetupDialog = false;
@@ -343,10 +356,12 @@ namespace ui
 			return;
 		}
 
-		if (pEvent->key() == Qt::Key_F11 || pEvent->key() == Qt::Key_Escape)
+		if (pEvent->key() == Qt::Key_Escape)
 		{
-			if (isFullScreen()) { showNormal(); setFixedSize(WINDOW_WIDTH, WINDOW_HEIGHT); }
-			else if (pEvent->key() == Qt::Key_F11) { setMinimumSize(0, 0); setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX); showFullScreen(); }
+			if (isFullScreen()) { showNormal(); setMinimumSize(WINDOW_WIDTH, WINDOW_HEIGHT); resize(WINDOW_WIDTH, WINDOW_HEIGHT); return; }
+			// 非全屏下 Esc 等同点击"退出"按钮，进入二次确认
+			m_pGameLogic->requestExit();
+			update();
 			return;
 		}
 
@@ -425,16 +440,15 @@ namespace ui
 
 	void AppleGameWindow::drawButtons(QPainter& painter)
 	{
-		for (const auto& btn : m_vecButtons)
-		{
-			if (!isButtonVisible(btn.m_eType)) { continue; }
+		auto drawOne = [this, &painter](const ImageButton& btn) {
+			if (!isButtonVisible(btn.m_eType)) { return; }
 
 			QPixmap pixToDraw;
 			const bool bEnabled = isButtonEnabled(btn.m_eType);
 
 			if (!bEnabled)
 			{
-				if (btn.m_eType == ButtonType::BtnDlgReplay || btn.m_eType == ButtonType::BtnDlgExit) { continue; }
+				if (btn.m_eType == ButtonType::BtnDlgReplay || btn.m_eType == ButtonType::BtnDlgExit) { return; }
 				pixToDraw = btn.m_pixNormal;
 				painter.setOpacity(static_cast<qreal>(DISABLED_OPACITY));
 			}
@@ -452,6 +466,32 @@ namespace ui
 
 			if (pixToDraw.isNull()) { painter.setBrush(Qt::gray); painter.drawEllipse(btn.m_rectTarget); }
 			else { painter.drawPixmap(btn.m_rectTarget.toRect(), pixToDraw); }
+		};
+
+		auto isDlgBtn = [](ButtonType t) {
+			return t == ButtonType::BtnDlgReplay || t == ButtonType::BtnDlgExit ||
+			       t == ButtonType::BtnSetupCancel || t == ButtonType::BtnSetupOk ||
+			       t == ButtonType::BtnSetupDefault ||
+			       t == ButtonType::BtnSetupApplyYes || t == ButtonType::BtnSetupApplyNo;
+		};
+
+		// 第一遍：背景层（场景按钮，非弹窗）
+		for (const auto& btn : m_vecButtons)
+		{
+			if (isDlgBtn(btn.m_eType)) { continue; }
+			drawOne(btn);
+		}
+		painter.setOpacity(1.0);
+
+		// 弹窗层背景
+		drawConfirmDialog(painter);
+		drawSetupDialog(painter);
+
+		// 第二遍：弹窗按钮（顶层）
+		for (const auto& btn : m_vecButtons)
+		{
+			if (!isDlgBtn(btn.m_eType)) { continue; }
+			drawOne(btn);
 		}
 		painter.setOpacity(1.0);
 	}
@@ -666,9 +706,13 @@ namespace ui
 	void AppleGameWindow::drawConfirmDialog(QPainter& painter)
 	{
 		if (m_pGameLogic->getGameStatus() != model::GameState::StatusConfirmExit) { return; }
-		//【修改51：使用背景 ALPHA 常量】
 		painter.save(); painter.resetTransform(); painter.fillRect(0, 0, width(), height(), QColor(0, 0, 0, DLG_BG_ALPHA)); painter.restore();
 		if (!m_pixmapDlgBg.isNull()) { painter.drawPixmap(DLG_X, DLG_Y, DLG_W, DLG_H, m_pixmapDlgBg); }
+		// 文本"你确定要退出吗"，与按钮区错开（按钮 Y = DLG_Y + DLG_BTN_Y_OFFSET = +120）
+		painter.setPen(Qt::black);
+		painter.setFont(QFont("Microsoft YaHei", DLG_SETUP_FONT_SIZE, QFont::Bold));
+		painter.drawText(QRect(DLG_X, DLG_Y + SETUP_APPLY_TXT_Y_OFFSET, DLG_W, SETUP_APPLY_TXT_H),
+		                 Qt::AlignCenter, tr("你确定要退出吗"));
 	}
 
 	void AppleGameWindow::initLevelCompleteButtons()
@@ -811,12 +855,15 @@ namespace ui
 	auto AppleGameWindow::isButtonVisible(ButtonType eType) const -> bool
 	{
 		if (m_bShowLevelCompleteDlg) { return (eType == ButtonType::BtnLevelReplay || eType == ButtonType::BtnLevelNext || eType == ButtonType::BtnLevelEnd); }
-		if (m_pGameLogic->getGameStatus() == model::GameState::StatusConfirmExit) { return (eType == ButtonType::BtnDlgReplay || eType == ButtonType::BtnDlgExit); }
+		const bool bGameButton = (eType == ButtonType::BtnStart || eType == ButtonType::BtnPause || eType == ButtonType::BtnEnd || eType == ButtonType::BtnSetup || eType == ButtonType::BtnExit);
+		const bool bSetupBtn = (m_bShowApplyConfirm
+			? (eType == ButtonType::BtnSetupApplyYes || eType == ButtonType::BtnSetupApplyNo)
+			: (eType == ButtonType::BtnSetupCancel || eType == ButtonType::BtnSetupOk || eType == ButtonType::BtnSetupDefault));
+		if (m_pGameLogic->getGameStatus() == model::GameState::StatusConfirmExit) { return (eType == ButtonType::BtnDlgReplay || eType == ButtonType::BtnDlgExit || bGameButton); }
 		if (m_bShowSetupDialog)
 		{
-			if (m_bShowApplyConfirm) { return (eType == ButtonType::BtnSetupApplyYes || eType == ButtonType::BtnSetupApplyNo); }
-			return (eType == ButtonType::BtnSetupCancel || eType == ButtonType::BtnSetupOk || eType == ButtonType::BtnSetupDefault);
+			return bGameButton || bSetupBtn;
 		}
-		return (eType == ButtonType::BtnStart || eType == ButtonType::BtnPause || eType == ButtonType::BtnEnd || eType == ButtonType::BtnSetup || eType == ButtonType::BtnExit);
+		return bGameButton;
 	}
 }

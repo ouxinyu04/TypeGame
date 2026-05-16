@@ -150,7 +150,9 @@ namespace ui {
 		, m_pGameLogic(std::make_unique<games::SpaceGame>())
 	{
 		// 提前初始化音频单例，避免首次鼠标悬停时懒加载阻塞主线程
-		setFixedSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+		// 使用最小尺寸而非固定尺寸，使系统标题栏的最大化按钮可用
+		setMinimumSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+		resize(WINDOW_WIDTH, WINDOW_HEIGHT);
 		setWindowTitle(tr("太空大战"));
 		setMouseTracking(true);
 
@@ -168,17 +170,15 @@ namespace ui {
 
 		m_iTimerId = startTimer(TIMER_INTERVAL);
 		setFocusPolicy(Qt::StrongFocus);
-		QTimer::singleShot(0, this, []() {
-			CAudioManager::getInstance();
-		});
 
-	// 主菜单背景延后加载，不阻塞构造
-	QTimer::singleShot(0, this, [this]() {
+		// 主菜单 BG 同步加载（首屏必需），其它资源延后避免阻塞窗口 show
 		ensureMainMenuAssetsLoaded();
-		ensureHighScoreAssetsLoaded();
 		initMainMenuButtons();
-		update();
-	});
+
+		QTimer::singleShot(0, this, [this]() {
+			CAudioManager::getInstance();
+			ensureHighScoreAssetsLoaded();
+		});
 }
 
 
@@ -335,8 +335,6 @@ namespace ui {
 		case SpaceScene::MainMenu:
 			painter.fillRect(QRect(0, 0, static_cast<int>(DEFAULT_SCALE_W), static_cast<int>(DEFAULT_SCALE_H)), Qt::black);
 			drawMainMenu(painter);
-			drawConfirmDialog(painter);
-			drawSetupDialog(painter);
 			drawButtons(painter);
 			break;
 
@@ -351,8 +349,6 @@ namespace ui {
 			drawExplosions(painter);
 			drawRewards(painter);
 			drawHud(painter);
-			drawConfirmDialog(painter);
-			drawSetupDialog(painter);
 			drawButtons(painter);
 			break;
 
@@ -846,6 +842,20 @@ namespace ui {
 	// ==================== 键盘 ====================
 	auto SpaceGameWindow::keyPressEvent(QKeyEvent* pEvent) -> void
 	{
+		// F11 全屏切换在所有场景均可用
+		if (pEvent->key() == Qt::Key_F11) {
+			if (isFullScreen()) {
+				showNormal();
+				setMinimumSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+				resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+			} else {
+				setMinimumSize(0, 0);
+				setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+				showFullScreen();
+			}
+			return;
+		}
+
 		if (pEvent->key() == Qt::Key_Escape) {
 			switch (m_eCurrentScene) {
 			case SpaceScene::MainMenu:
@@ -860,7 +870,12 @@ namespace ui {
 					update();
 					return;
 				}
-				this->close();
+				// Esc 等同点击"退出"按钮：弹出二次确认
+				ensureDialogAssetsLoaded();
+				m_bShowSetupDialog = false;
+				m_bShowApplyConfirm = false;
+				m_bMainMenuExitConfirm = true;
+				update();
 				return;
 
 			case SpaceScene::Playing:
@@ -874,6 +889,7 @@ namespace ui {
 					update();
 					return;
 				}
+				// Playing 场景 Esc 返回主菜单（暂停游戏）
 				suspendToMainMenu();
 				return;
 
@@ -882,18 +898,6 @@ namespace ui {
 				m_eCurrentScene = SpaceScene::MainMenu;
 				update();
 				return;
-			}
-			return;
-		}
-
-		if (m_eCurrentScene == SpaceScene::Playing && pEvent->key() == Qt::Key_F11) {
-			if (isFullScreen()) {
-				showNormal();
-				setFixedSize(WINDOW_WIDTH, WINDOW_HEIGHT);
-			} else {
-				setMinimumSize(0, 0);
-				setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-				showFullScreen();
 			}
 			return;
 		}
@@ -978,7 +982,8 @@ namespace ui {
 				}
 			}
 		}
-		update();
+		// 仅在状态确实变化时刷新，避免每次鼠标移动都触发全屏 SmoothPixmapTransform
+		if (bNeedsUpdate) { update(); }
 	}
 
 	auto SpaceGameWindow::mousePressEvent(QMouseEvent* pEvent) -> void
@@ -1053,32 +1058,37 @@ namespace ui {
 	// ==================== 按钮可见性 / 可用性 ====================
 	auto SpaceGameWindow::isButtonVisible(SpaceButtonType eType) const -> bool
 	{
-		// 设置面板按钮优先于场景
-		if (m_bShowSetupDialog) {
-			if (m_bShowApplyConfirm) {
-				return (eType == SpaceButtonType::BtnSetupApplyYes || eType == SpaceButtonType::BtnSetupApplyNo);
-			}
-			return (eType == SpaceButtonType::BtnSetupCancel || eType == SpaceButtonType::BtnSetupOk ||
-			        eType == SpaceButtonType::BtnSetupDefault);
-		}
+		// 设置面板按钮（独立位置，与场景按钮共存）
+		const bool bSetupBtn = (m_bShowApplyConfirm
+			? (eType == SpaceButtonType::BtnSetupApplyYes || eType == SpaceButtonType::BtnSetupApplyNo)
+			: (eType == SpaceButtonType::BtnSetupCancel || eType == SpaceButtonType::BtnSetupOk ||
+			   eType == SpaceButtonType::BtnSetupDefault));
 
 		// 主界面按钮
 		if (m_eCurrentScene == SpaceScene::MainMenu) {
-			if (m_bMainMenuExitConfirm) {
-				return (eType == SpaceButtonType::BtnDlgReplay || eType == SpaceButtonType::BtnDlgExit);
+			const bool bMainMenuBtn = (eType == SpaceButtonType::BtnMainStart || eType == SpaceButtonType::BtnMainHighScore ||
+			                           eType == SpaceButtonType::BtnMainOptions || eType == SpaceButtonType::BtnMainReturn);
+			if (m_bShowSetupDialog) {
+				return bMainMenuBtn || bSetupBtn;
 			}
-			return (eType == SpaceButtonType::BtnMainStart || eType == SpaceButtonType::BtnMainHighScore ||
-			        eType == SpaceButtonType::BtnMainOptions || eType == SpaceButtonType::BtnMainReturn);
+			if (m_bMainMenuExitConfirm) {
+				return (eType == SpaceButtonType::BtnDlgReplay || eType == SpaceButtonType::BtnDlgExit || bMainMenuBtn);
+			}
+			return bMainMenuBtn;
 		}
 
 		// 仅在 Playing 场景显示游戏按钮
 		if (m_eCurrentScene != SpaceScene::Playing) { return false; }
 
-		if (m_pGameLogic->getGameStatus() == model::GameState::StatusConfirmExit) {
-			return (eType == SpaceButtonType::BtnDlgReplay || eType == SpaceButtonType::BtnDlgExit);
+		const bool bPlayingBtn = (eType == SpaceButtonType::BtnStart || eType == SpaceButtonType::BtnPause ||
+		                          eType == SpaceButtonType::BtnEnd);
+		if (m_bShowSetupDialog) {
+			return bPlayingBtn || bSetupBtn;
 		}
-		return (eType == SpaceButtonType::BtnStart || eType == SpaceButtonType::BtnPause ||
-		        eType == SpaceButtonType::BtnEnd);
+		if (m_pGameLogic->getGameStatus() == model::GameState::StatusConfirmExit) {
+			return (eType == SpaceButtonType::BtnDlgReplay || eType == SpaceButtonType::BtnDlgExit || bPlayingBtn);
+		}
+		return bPlayingBtn;
 	}
 
 	auto SpaceGameWindow::isButtonEnabled(SpaceButtonType eType) const -> bool
@@ -1087,18 +1097,20 @@ namespace ui {
 		if (m_eCurrentScene == SpaceScene::MainMenu && m_bMainMenuExitConfirm) {
 			return (eType == SpaceButtonType::BtnDlgReplay || eType == SpaceButtonType::BtnDlgExit);
 		}
-		// 主界面按钮始终可用
-		if (eType == SpaceButtonType::BtnMainStart || eType == SpaceButtonType::BtnMainHighScore ||
-		    eType == SpaceButtonType::BtnMainOptions || eType == SpaceButtonType::BtnMainReturn) {
-			return true;
-		}
 
+		// 设置面板优先：仅设置面板按钮可点
 		if (m_bShowSetupDialog) {
 			if (m_bShowApplyConfirm) {
 				return (eType == SpaceButtonType::BtnSetupApplyYes || eType == SpaceButtonType::BtnSetupApplyNo);
 			}
 			return (eType == SpaceButtonType::BtnSetupCancel || eType == SpaceButtonType::BtnSetupOk ||
 			        eType == SpaceButtonType::BtnSetupDefault);
+		}
+
+		// 主界面按钮（仅在非设置面板状态下始终可用）
+		if (eType == SpaceButtonType::BtnMainStart || eType == SpaceButtonType::BtnMainHighScore ||
+		    eType == SpaceButtonType::BtnMainOptions || eType == SpaceButtonType::BtnMainReturn) {
+			return true;
 		}
 
 		const model::GameState eStatus = m_pGameLogic->getGameStatus();
@@ -1119,19 +1131,25 @@ namespace ui {
 	// ==================== 按钮绘制 ====================
 	void SpaceGameWindow::drawButtons(QPainter& painter)
 	{
-		for (const auto& btn : m_vecButtons) {
-			if (!isButtonVisible(btn.m_eType)) { continue; }
+		auto isDlgBtn = [](SpaceButtonType t) {
+			return t == SpaceButtonType::BtnDlgReplay || t == SpaceButtonType::BtnDlgExit ||
+			       t == SpaceButtonType::BtnSetupCancel || t == SpaceButtonType::BtnSetupOk ||
+			       t == SpaceButtonType::BtnSetupDefault ||
+			       t == SpaceButtonType::BtnSetupApplyYes || t == SpaceButtonType::BtnSetupApplyNo;
+		};
+
+		auto drawOne = [this, &painter](const SpaceImageButton& btn) {
+			if (!isButtonVisible(btn.m_eType)) { return; }
 
 			QPixmap pixToDraw;
 			const bool bEnabled = isButtonEnabled(btn.m_eType);
 
 			if (!bEnabled) {
 				if (btn.m_eType == SpaceButtonType::BtnDlgReplay ||
-				    btn.m_eType == SpaceButtonType::BtnDlgExit) { continue; }
+				    btn.m_eType == SpaceButtonType::BtnDlgExit) { return; }
 				pixToDraw = btn.m_pixNormal;
 				painter.setOpacity(static_cast<qreal>(DISABLED_OPACITY));
 			} else {
-				// 主界面首按钮动态切换：有可恢复局面时显示"返回"，否则显示"开始"
 				if (btn.m_eType == SpaceButtonType::BtnMainStart && m_bCanResumeGameFromMenu) {
 					switch (btn.m_eState) {
 					case SpaceButtonState::Normal:  pixToDraw = m_pixMainReturnNormal;  break;
@@ -1156,6 +1174,28 @@ namespace ui {
 			} else {
 				painter.drawPixmap(btn.m_rectTarget.toRect(), pixToDraw);
 			}
+		};
+
+		// 第一遍：背景层（场景按钮，非弹窗）
+		for (const auto& btn : m_vecButtons) {
+			if (isDlgBtn(btn.m_eType)) { continue; }
+			drawOne(btn);
+		}
+		painter.setOpacity(1.0);
+
+		// 弹窗层背景：confirm 优先于 setup
+		const bool bConfirmActive = (m_pGameLogic->getGameStatus() == model::GameState::StatusConfirmExit)
+			|| (m_eCurrentScene == SpaceScene::MainMenu && m_bMainMenuExitConfirm);
+		if (bConfirmActive) {
+			drawConfirmDialog(painter);
+		} else {
+			drawSetupDialog(painter);
+		}
+
+		// 第二遍：弹窗按钮（顶层）
+		for (const auto& btn : m_vecButtons) {
+			if (!isDlgBtn(btn.m_eType)) { continue; }
+			drawOne(btn);
 		}
 		painter.setOpacity(1.0);
 	}
@@ -1174,6 +1214,11 @@ namespace ui {
 		if (!m_pixmapDlgBg.isNull()) {
 			painter.drawPixmap(DLG_X, DLG_Y, DLG_W, DLG_H, m_pixmapDlgBg);
 		}
+		// 文本"你确定要退出吗"
+		painter.setPen(Qt::black);
+		painter.setFont(QFont("Microsoft YaHei", DLG_SETUP_FONT_SIZE, QFont::Bold));
+		painter.drawText(QRect(DLG_X, DLG_Y + SETUP_APPLY_TXT_Y_OFFSET, DLG_W, SETUP_APPLY_TXT_H),
+		                 Qt::AlignCenter, tr("你确定要退出吗"));
 	}
 
 	// ==================== 设置面板 ====================
@@ -1239,14 +1284,12 @@ namespace ui {
 		const auto& cb = m_objRewardCheckBox;
 
 		if (!m_pixCheckBoxSheet.isNull()) {
-			// 四态切片: 0=常态, 1=悬停, 2=按压, 3=勾选
+			// 四态切片: 0=未勾选常态/按下, 1=未勾选悬停, 2=勾选常态/按下, 3=勾选悬停
 			int iFrame = 0;
 			if (cb.m_bChecked) {
-				iFrame = 3;
-			} else if (cb.m_bPressed) {
-				iFrame = 2;
-			} else if (cb.m_bHovered) {
-				iFrame = 1;
+				iFrame = cb.m_bHovered ? 3 : 2;
+			} else {
+				iFrame = cb.m_bHovered ? 1 : 0;
 			}
 			const QRect srcRect(iFrame * CHECKBOX_FRAME_W, 0, CHECKBOX_FRAME_W, CHECKBOX_FRAME_H);
 			painter.drawPixmap(cb.m_rectBox.toRect(), m_pixCheckBoxSheet, srcRect);
@@ -1629,6 +1672,7 @@ namespace ui {
 		if (m_bSetupAssetsLoaded) { return; }
 		loadCachedPixmap(m_pixmapSetupBg, ":/assets/Space/Images/APPLE_SETUP.png");
 		loadCachedPixmap(m_pixmapSliderBg, ":/assets/Common/Images/SLIDER_BG.png");
+		loadCachedPixmap(m_pixCheckBoxSheet, ":/assets/Space/Images/CHECKBOX_BUTTON.png");
 
 		QPixmap fullSlider(":/assets/Common/Images/SLIDER_SLIDER.png");
 		if (!fullSlider.isNull()) {
@@ -1670,6 +1714,8 @@ namespace ui {
 		if (m_bHighScoreAssetsLoaded) { return; }
 		loadCachedPixmap(m_pixHighScoreBg, ":/assets/Space/Images/SPACE_HISCORE_BG.png");
 		m_bHighScoreAssetsLoaded = true;
+		// 字体预热在主线程跑会阻塞 mouseMove → update → paintEvent 的事件流
+		// 用户表现为 hover 数秒无反应。改为首次进入 highscore 时让 Qt 自然加载（仅一次，~1s）
 	}
 
 	// ==================== button actions ====================
@@ -1708,6 +1754,8 @@ namespace ui {
 
 		case SpaceButtonType::BtnMainReturn:
 			ensureDialogAssetsLoaded();
+			m_bShowSetupDialog = false;
+			m_bShowApplyConfirm = false;
 			m_bMainMenuExitConfirm = true;
 			break;
 
@@ -1805,6 +1853,8 @@ namespace ui {
 			break;
 
 		case SpaceButtonType::BtnExit:
+			m_bShowSetupDialog = false;
+			m_bShowApplyConfirm = false;
 			m_pGameLogic->requestExit();
 			break;
 

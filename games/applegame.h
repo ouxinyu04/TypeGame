@@ -1,8 +1,8 @@
 /* ----------------------------------------------
-//		ÎÄ¼þÃû£º		applegame.h
-//		´´½¨Õß£º		ouxinyu
-//		´´½¨Ê±¼ä£º	2026-4-7
-//		¹¦ÄÜÃèÊö£º	Æ»¹ûÓÎÏ·Âß¼­
+//		ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½		applegame.h
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ß£ï¿½		ouxinyu
+//		ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ä£º	2026-4-7
+//		ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	Æ»ï¿½ï¿½ï¿½ï¿½Ï·ï¿½ß¼ï¿½
 // ----------------------------------------------*/
 
 #ifndef TYPEGAME_APPLEGAME_H
@@ -18,16 +18,16 @@ namespace games {
 	class AppleGame final:public model::GameBase {
 
 	public:
-		// --- ¾²Ì¬³£Á¿¶¨Òå ---
+		// --- ï¿½ï¿½Ì¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ---
 		static constexpr float s_fGroundY = 420.0F;
 		static constexpr float s_fInitialBasketX = 700.0F;
 		static constexpr float s_fBaseDropSpeed = 2.0F;
 		static constexpr float s_fLevelSpeedScale = 1.5F;
 		static constexpr float s_fTimeDivisor = 100.0F;
 
-		static constexpr int   s_iBadAppleDuration = 1000;  // »µÆ»¹ûÏûÊ§Ê±¼ä(ms)
-		static constexpr int   s_iMinSpawnInterval = 500;   // ×îÐ¡Éú³É¼ä¸ô
-		static constexpr int   s_iRandomSpawnRange = 1000;  // Ëæ»úÉú³É·¶Î§
+		static constexpr int   s_iBadAppleDuration = 1000;  // ï¿½ï¿½Æ»ï¿½ï¿½ï¿½ï¿½Ê§Ê±ï¿½ï¿½(ms)
+		static constexpr int   s_iMinSpawnInterval = 500;   // ï¿½ï¿½Ð¡ï¿½ï¿½ï¿½É¼ï¿½ï¿½
+		static constexpr int   s_iRandomSpawnRange = 1000;  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½É·ï¿½Î§
 		static constexpr size_t s_iMaxApplesOnScreen = 5;
 
 		static constexpr int   s_iAlphabetSize = 26;
@@ -36,7 +36,7 @@ namespace games {
 		static constexpr int   s_iSpawnXRange = 700;
 		static constexpr float s_fSpawnInitialY = -50.0F;
 
-		static constexpr int   s_iSmallAppleChance = 20;    // 20% ¸ÅÂÊ
+		static constexpr int   s_iSmallAppleChance = 20;    // 20% ï¿½ï¿½ï¿½ï¿½
 		static constexpr int   s_iChanceDenominator = 100;
 		static constexpr int   s_iMaxLevel = 10;
 
@@ -55,6 +55,10 @@ namespace games {
 		[[nodiscard]] auto isLetterExist(char cLetter) const -> bool;
 		[[nodiscard]] auto getSuccessCount() const -> int { return m_iSuccessCount; }
 		[[nodiscard]] auto getFailedCount() const -> int { return m_iFailedCount; }
+		[[nodiscard]] auto getAccuracy() const -> float {
+			const int iTotal = m_iSuccessCount + m_iFailedCount;
+			return (iTotal > 0) ? (static_cast<float>(m_iSuccessCount) / static_cast<float>(iTotal)) : 0.0F;
+		}
 		[[nodiscard]] auto getLevel() const -> int { return m_iCurrentLevel; }
 		[[nodiscard]] auto getTargetScore() const -> int { return m_iTargetScore; }
 		[[nodiscard]] auto getGameStatus() const -> model::GameState { return m_objStatus; }
@@ -71,7 +75,7 @@ namespace games {
 			return m_objStatus;
 		}
 
-		// Íâ²¿»ñÈ¡½Ó¿Ú
+		// ï¿½â²¿ï¿½ï¿½È¡ï¿½Ó¿ï¿½
 		[[nodiscard]] auto getConfig() const -> const common::AppleGameConfig& { return m_objConfig; }
 		[[nodiscard]] auto getApples() const -> const std::vector<std::shared_ptr<model::AppleEntity>>& { return m_vecApples; }
 		void setConfig(const common::AppleGameConfig& config) { m_objConfig = config; }
@@ -80,16 +84,16 @@ namespace games {
 		void setupLevelParams();
 		void gameOver();
 
-		std::vector<std::shared_ptr<model::AppleEntity>> m_vecApples; // Æ»¹ûÈÝÆ÷
+		std::vector<std::shared_ptr<model::AppleEntity>> m_vecApples; // Æ»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-		float m_fDropSpeed{ s_fBaseDropSpeed };		 //Æ»¹ûµôÂäËÙ¶È
-		int   m_iSpawnTimer{ 0 };     // ²úÉú¼ÆÊ±Æ÷
-		int   m_iSuccessCount{ 0 };   // ³É¹¦Êý
-		int   m_iFailedCount{ 0 };    // Ê§°ÜÊý
-		int   m_iCurrentLevel{ 1 };   // µ±Ç°¹Ø¿¨µÈ¼¶
-		int   m_iTargetScore{ 0 };    // Ä¿±ê·ÖÊý
-		int   m_iMaxFails{ 0 };		 // ×î´óÊ§°ÜÊý
-		float m_fBasketX{ s_fInitialBasketX };		 // ½Ó×¡Æ»¹ûµÄX×ø±ê
+		float m_fDropSpeed{ s_fBaseDropSpeed };		 //Æ»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
+		int   m_iSpawnTimer{ 0 };     // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+		int   m_iSuccessCount{ 0 };   // ï¿½É¹ï¿½ï¿½ï¿½
+		int   m_iFailedCount{ 0 };    // Ê§ï¿½ï¿½ï¿½ï¿½
+		int   m_iCurrentLevel{ 1 };   // ï¿½ï¿½Ç°ï¿½Ø¿ï¿½ï¿½È¼ï¿½
+		int   m_iTargetScore{ 0 };    // Ä¿ï¿½ï¿½ï¿½ï¿½ï¿½
+		int   m_iMaxFails{ 0 };		 // ï¿½ï¿½ï¿½Ê§ï¿½ï¿½ï¿½ï¿½
+		float m_fBasketX{ s_fInitialBasketX };		 // ï¿½ï¿½×¡Æ»ï¿½ï¿½ï¿½ï¿½Xï¿½ï¿½ï¿½ï¿½
 
 		model::GameState m_ePreConfirmState{ model::GameState::StatusReady };
 		common::AppleGameConfig m_objConfig;

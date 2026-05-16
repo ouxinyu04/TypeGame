@@ -12,6 +12,7 @@
 #include <QApplication>
 #include <QTranslator>
 #include <QDebug>
+#include <QPixmapCache>
 #include <iostream>
 
 // 包含 Windows API 头文件，用于动态接管控制台
@@ -66,6 +67,8 @@ int main(int argc, char* argv[]) {
         return bSuccess ? 0 : 1; // 成功返回 0，失败返回非 0
     }
     else {
+        // 增大 QPixmapCache 容量，避免主菜单预加载的子游戏资源被频繁淘汰
+        QPixmapCache::setCacheLimit(65536); // 64 MB
         controller::GameManager::runUIMode();
         return app.exec();
     }

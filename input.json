@@ -1,14 +1,17 @@
 {
-  "test_duration_ms": 1000,
-  "key_events": [
-    { "time_ms": 100, "key": "A" }
-  ],
-  "level": 1,
-  "target_score": 10,
-  "max_fails": 3,
-  "enemy_count": 5,
-  "enemy_speed_level": 3,
-  "upgrade_interval_sec": 30,
-  "reward_mode_enabled": false,
-  "initial_life": 18
+  "letters": "sdhadalijdawjdoajdjvjdawjdkjwldaijdkaljsdlkajs",
+  "settings": {
+    "enemysNum": 5,
+    "enemysSpeed": 3,
+    "isPrize": true,
+    "upgradeInterval": 120
+  },
+  "testGameDuration": 30,
+  "testConfig": {
+    "correctRounds": 1,
+    "errorRounds": 1,
+    "allWrongRounds": 1,
+    "errorFrequency": 5,
+    "errorToleranceRatioForWithErrors": 0.05
+  }
 }

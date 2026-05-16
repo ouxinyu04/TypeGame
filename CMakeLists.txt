@@ -78,11 +78,10 @@ add_executable(${PROJECT_NAME} WIN32 ${UI_SRC_FILES})
 target_link_libraries(${PROJECT_NAME} PRIVATE TypeGame07_Lib Qt5::Widgets)
 deploy_vcpkg_deps_to_target(${PROJECT_NAME})
 
-# === 暂时注释掉单元测试部分，等创建了 tests 文件夹后再开启 ===
-#[[ 
+# === 单元测试目标 ===
 set(TEST_NAME "TypeGame07_Tests")
 
-set(TEST_SOURCES 
+set(TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_main.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_score.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_parser.cpp"
@@ -90,18 +89,19 @@ set(TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_gamemanager.cpp"
 )
 
-add_executable(${TEST_NAME} ${TEST_SOURCES} ${UI_CORE_FILES}) 
+add_executable(${TEST_NAME} ${TEST_SOURCES} ${UI_CORE_FILES})
 
 if(MSVC)
     target_link_options(${TEST_NAME} PRIVATE "/OPT:NOREF" "/OPT:NOICF")
 endif()
 
-target_link_libraries(${TEST_NAME} PRIVATE 
-    TypeGame07_Lib 
-    GTest::gtest 
+target_link_libraries(${TEST_NAME} PRIVATE
+    TypeGame07_Lib
+    GTest::gtest
     GTest::gmock
-    Qt5::Widgets 
+    Qt5::Widgets
     Qt5::Multimedia
 )
-]]
+
+deploy_vcpkg_deps_to_target(${TEST_NAME})
 # ========================================================

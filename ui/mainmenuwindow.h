@@ -1,3 +1,10 @@
+/* ----------------------------------------------
+//		文件名：		mainmenuwindow.h
+//		创建者：		ouxinyu
+//		创建时间：	2026-5-13
+//		功能描述：	游戏启动主界面（卡片选择 + 缩放 + 滚动）
+// ----------------------------------------------*/
+
 #ifndef TYPEGAME_MAINMENUWINDOW_H
 #define TYPEGAME_MAINMENUWINDOW_H
 
@@ -9,6 +16,11 @@
 #include <QPixmap>
 #include <QPoint>
 #include <QVector>
+
+class QGridLayout;
+class QResizeEvent;
+class QScrollArea;
+class QWheelEvent;
 
 namespace ui {
 
@@ -28,19 +40,36 @@ protected:
     void mousePressEvent(QMouseEvent* pEvent) override;
     void mouseMoveEvent(QMouseEvent* pEvent) override;
     void mouseReleaseEvent(QMouseEvent* pEvent) override;
+    void wheelEvent(QWheelEvent* pEvent) override;
+    void resizeEvent(QResizeEvent* pEvent) override;
 
 private:
     void setupTitleBar(QVBoxLayout* pMainLayout);
     void setupContentArea(QVBoxLayout* pMainLayout);
     void setupStatusBar(QVBoxLayout* pMainLayout);
     void onCardClicked(const QString& strGameId);
+    void onToggleMaximize();
+    void relayoutCards();
+    void repositionTitleButtons();
+    void updateContentMargins();
     void preloadPhase1();
     void preloadPhase2();
     void preloadPhase3();
 
     QPixmap m_pixBackground;
+    QPixmap m_pixBgScaled;
     bool m_bDragging{false};
+    bool m_bIsMaximized{false};
     QPoint m_dragStartPos;
+    QSize m_szNormal;
+    QRect m_rectNormalGeometry;
+    QPushButton* m_pBtnMax{nullptr};
+    QWidget* m_pTitleBtnBar{nullptr};
+    QWidget* m_pContentWrapper{nullptr};
+    QScrollArea* m_pScrollArea{nullptr};
+    QWidget* m_pCardContainer{nullptr};
+    QGridLayout* m_pCardLayout{nullptr};
+    int m_iZoomLevel{0}; // 0=最大(5列), 1=中(2列), 2=最小(1列)
     QVector<GameCardWidget*> m_vecCards;
 };
 

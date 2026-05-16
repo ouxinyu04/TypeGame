@@ -22,6 +22,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QTimer>
+#include <QSslSocket>
 #include <QDebug>
 #include "clisilent.h"
 
@@ -116,6 +117,12 @@ namespace common {
             , m_pTimeoutTimer(new QTimer(this))
         {
             m_pTimeoutTimer->setSingleShot(true);
+            // 异步预热 SSL/网络栈：避免首次 HTTPS 请求时同步加载导致 ~1s 卡顿
+            // QTimer::singleShot 0ms：让 ctor 立刻返回，加载放到事件循环空闲后
+            QTimer::singleShot(0, this, []() {
+                (void)QSslSocket::supportsSsl();
+                (void)QSslSocket::sslLibraryBuildVersionString();
+            });
         }
 
         using RewardCallback = std::function<void(QString)>;

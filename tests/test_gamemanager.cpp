@@ -1,3 +1,12 @@
+/* ----------------------------------------------
+//		æ–‡ä»¶åï¼š		test_gamemanager.cpp
+//		åˆ›å»ºè€…ï¼š		ouxinyu
+//		åˆ›å»ºæ—¶é—´ï¼š	2026-4-15
+//		åŠŸèƒ½æè¿°ï¼š	GameManager é›†æˆæµ‹è¯•ï¼ˆCLI æ¨¡å¼ï¼‰
+//		æ³¨ï¼šåŸ"æ—§ CLI JSON å­—æ®µ"çš„ä¸¤ä¸ªæµ‹è¯•éš runTestMode
+//		    é‡å†™ä¸ºä¸‰æ¨¡å¼èšåˆåå·²ä¸å…¼å®¹ï¼Œæ•´ä½“æ³¨é‡Šä¿ç•™ä½œå†å²å‚è€ƒã€‚
+//		    æ–°å¢ RunTestModeNewSchema éªŒè¯å½“å‰è¾“å‡º schemaã€‚
+// ----------------------------------------------*/
 #include <gtest/gtest.h>
 #include <QFile>
 #include <QJsonDocument>
@@ -12,88 +21,91 @@ using namespace controller;
 class GameManagerTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        // ´´½¨²âÊÔÓÃµÄÁÙÊ±ÎÄ¼şÃû
         inputPath = "test_input.json";
         outputPath = "test_output.json";
-
-        // È·±£ÇåÀí¾ÉÎÄ¼ş
         QFile::remove(inputPath);
         QFile::remove(outputPath);
     }
-
     void TearDown() override {
         QFile::remove(inputPath);
         QFile::remove(outputPath);
     }
-
     QString inputPath;
     QString outputPath;
-
-    // ¸¨Öúº¯Êı£ºÉú³ÉÒ»¸öÄ£ÄâÅäÖÃÎÄ¼ş
-    void createMockConfigFile(int level, int targetScore, char keyToPress, int timeMs) {
-        QJsonObject root;
-        root.insert("level", level);
-        root.insert("target_score", targetScore);
-        root.insert("max_fails", 3);
-        root.insert("test_duration_ms", 1000); // ÔËĞĞ 1 Ãë
-
-        QJsonArray events;
-        QJsonObject event;
-        event.insert("time_ms", timeMs);
-        event.insert("key", QString(keyToPress));
-        events.append(event);
-        root.insert("key_events", events);
-
-        QFile file(inputPath);
-        file.open(QIODevice::WriteOnly);
-        file.write(QJsonDocument(root).toJson());
-        file.close();
-    }
 };
 
-// ²âÊÔÄ¿±ê£ºÑéÖ¤ GameManager ÄÜÕıÈ·¶ÁÈ¡ÅäÖÃ£¬ÔËĞĞÂß¼­²¢Êä³ö½á¹û
-TEST_F(GameManagerTest, RunTestModeWithAppleGame) {
-    // 1. ×¼±¸£º´´½¨Ò»¸öÅäÖÃ£¬ÔÚ 100ms Ê±°´ÏÂ 'A'
-    createMockConfigFile(1, 10, 'A', 100);
+// éªŒè¯æ–° CLI è¾“å‡º schemaï¼šallPassed/gameName/modeStats/result/rounds å¿…é¡»å­˜åœ¨
+TEST_F(GameManagerTest, RunTestModeNewSchema) {
+    QJsonObject root;
+    root.insert("letters", "ABCDEFGHIJKL");
+    QJsonObject settings;
+    settings.insert("enemysNum", 3);
+    settings.insert("enemysSpeed", 2);
+    settings.insert("isPrize", false);
+    settings.insert("upgradeInterval", 60);
+    root.insert("settings", settings);
+    root.insert("testGameDuration", 2);
+    QJsonObject testCfg;
+    testCfg.insert("correctRounds", 1);
+    testCfg.insert("errorRounds", 0);
+    testCfg.insert("allWrongRounds", 0);
+    testCfg.insert("errorFrequency", 5);
+    testCfg.insert("errorToleranceRatioForWithErrors", 0.05);
+    root.insert("testConfig", testCfg);
 
-    // 2. Ö´ĞĞ£º¹¹Ôì ParserResult ²¢ÔËĞĞ
+    QFile file(inputPath);
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    file.write(QJsonDocument(root).toJson());
+    file.close();
+
     ParserResult res;
-    res.strGameName = "apple";
+    res.strGameName = "space";
     res.strInputFile = inputPath;
     res.strOutputFile = outputPath;
     res.bIsTestMode = true;
+    res.bIsValid = true;
 
-    GameManager manager;
-    manager.runTestMode(res);
+    const bool bOk = GameManager::runTestMode(res);
+    EXPECT_TRUE(bOk);
+    ASSERT_TRUE(QFile::exists(outputPath));
 
-    // 3. ÑéÖ¤£º¼ì²éÊä³öÎÄ¼şÊÇ·ñ´æÔÚ
-    ASSERT_TRUE(QFile::exists(outputPath)) << "Output file was not generated!";
+    QFile out(outputPath);
+    ASSERT_TRUE(out.open(QIODevice::ReadOnly));
+    const QJsonObject obj = QJsonDocument::fromJson(out.readAll()).object();
 
-    // 4. ÑéÖ¤Êı¾İ£º¶ÁÈ¡Êä³öÎÄ¼ş
-    QFile file(outputPath);
-    ASSERT_TRUE(file.open(QIODevice::ReadOnly));
-    QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    QJsonObject obj = doc.object();
-
-    // Ö»ÒªÂß¼­ÔËĞĞÁË£¬¼´±ãÃ»»÷ÖĞÆ»¹û£¨ÒòÎª×ø±êËæ»ú£©£¬ÕâĞ©×Ö¶ÎÒ²Ó¦¸Ã´æÔÚ
-    EXPECT_TRUE(obj.contains("success_count"));
-    EXPECT_TRUE(obj.contains("failed_count"));
-    EXPECT_TRUE(obj.contains("final_status"));
-
-    // ÑéÖ¤ÔËĞĞÊ±¼äÊÇ·ñ´ïµ½ÁËÔ¤ÆÚ£¨1000ms ×óÓÒ£©
-    EXPECT_GE(obj.value("elapsed_time_ms").toInt(), 1000);
+    EXPECT_TRUE(obj.contains("allPassed"));
+    EXPECT_TRUE(obj.contains("gameName"));
+    EXPECT_TRUE(obj.contains("modeStats"));
+    EXPECT_TRUE(obj.contains("result"));
+    EXPECT_TRUE(obj.contains("rounds"));
 }
 
-// ²âÊÔÄ¿±ê£º·Ç·¨ÓÎÏ·Ãû³Æ´¦Àí
+// éæ³• game_name ä¸å´©æºƒ
 TEST_F(GameManagerTest, HandleInvalidGameName) {
     ParserResult res;
     res.strGameName = "invalid_game";
     res.strInputFile = "none.json";
     res.strOutputFile = "none_out.json";
-
-    GameManager manager;
-    // ÕâÀï²»Ó¦¸Ã±ÀÀ££¬Ó¦¸ÃÔÚ std::cerr Êä³ö´íÎó²¢°²È«·µ»Ø
-    EXPECT_NO_THROW(manager.runTestMode(res));
-
-    EXPECT_FALSE(QFile::exists("none_out.json"));
+    res.bIsTestMode = true;
+    res.bIsValid = true;
+    EXPECT_NO_THROW(GameManager::runTestMode(res));
+    QFile::remove("none_out.json");
 }
+
+/*
+// ===== æ—§æµ‹è¯•ï¼ˆåŸºäºæ—§ schemaï¼šsuccess_count / failed_countï¼‰ï¼Œä¿ç•™ä½œå‚è€ƒ =====
+TEST_F(GameManagerTest, RunTestModeWithAppleGame_LEGACY) {
+    QJsonObject root;
+    root.insert("level", 1);
+    root.insert("target_score", 10);
+    root.insert("max_fails", 3);
+    root.insert("test_duration_ms", 1000);
+    QJsonArray events;
+    QJsonObject event;
+    event.insert("time_ms", 100);
+    event.insert("key", "A");
+    events.append(event);
+    root.insert("key_events", events);
+    // ...
+}
+*/

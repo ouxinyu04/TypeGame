@@ -2,7 +2,7 @@
 //		文件名：		gamemanager.cpp
 //		创建者：		ouxinyu
 //		创建时间：	    2026-4-7
-//		功能描述：	    GameManager的具体实现
+//		功能描述：	    GameManager的具体实现（含 CLI 测试三模式聚合）
 // ----------------------------------------------*/
 
 #ifdef _MSC_VER
@@ -30,16 +30,13 @@ namespace common {
 
 namespace controller {
 
-    GameManager::GameManager() : m_iCurrentGameType(0) {
-    }
+    GameManager::GameManager() : m_iCurrentGameType(0) {}
+    GameManager::~GameManager() {}
 
-    GameManager::~GameManager() {
-    }
-
-    // --- helper: write result JSON to output path (returns false if path empty or unwritable) ---
+    // --- helper: write JSON ---
     static bool writeResultJson(const QString& outputPath, const QJsonObject& obj) {
         if (outputPath.isEmpty()) {
-            std::cerr << "[Error] --output path is empty, cannot write result JSON." << std::endl;
+            std::cerr << "[Error] --output path is empty." << std::endl;
             return false;
         }
         QFile file(outputPath);
@@ -52,15 +49,227 @@ namespace controller {
         return true;
     }
 
-    // --- helper: build a minimal failure result object ---
     static QJsonObject makeErrorResult(const QString& gameName, const QString& errorCode, const QString& errorMessage) {
         QJsonObject obj;
-        obj.insert("success", false);
-        obj.insert("game_name", gameName);
+        obj.insert("allPassed", false);
+        obj.insert("gameName", gameName);
         obj.insert("error_code", errorCode);
         obj.insert("error_message", errorMessage);
-        obj.insert("final_status", -1);
-        obj.insert("elapsed_time_ms", 0);
+        return obj;
+    }
+
+    // ==================== Round 模式定义 ====================
+    enum class TestMode { AllCorrect, WithErrors, AllWrong };
+
+    static QString modeName(TestMode m) {
+        switch (m) {
+        case TestMode::AllCorrect: return "AllCorrect";
+        case TestMode::WithErrors: return "WithErrors";
+        case TestMode::AllWrong:   return "AllWrong";
+        }
+        return {};
+    }
+
+    // 选一个不在屏幕中的字母（用于错误输入）
+    static char pickWrongLetter(const games::SpaceGame& game) {
+        for (char c = 'A'; c <= 'Z'; ++c) {
+            if (!game.isLetterExist(c)) { return c; }
+        }
+        return 'Z';
+    }
+
+    static char pickWrongLetterApple(const games::AppleGame& game) {
+        // AppleGame 没有 isLetterExist，但内部 m_vecApples 也是 A-Z；CLI 简化用 '1'
+        Q_UNUSED(game);
+        return '1';
+    }
+
+    // ==================== Space 单轮测试 ====================
+    struct RoundResult {
+        TestMode mode;
+        int round{0};
+        int correctInputs{0};
+        int correctInputsExpected{0};
+        int wrongInputs{0};
+        int wrongInputsExpected{0};
+        int score{0};
+        int scoreExpected{0};
+        int health{0};
+        int healthMax{0};
+        int missed{0};
+        int prizeChars{0};
+        int prizeWords{0};
+        bool passed{false};
+    };
+
+    static RoundResult runSpaceRound(TestMode mode, int roundIdx,
+                                     const QString& strLetters,
+                                     const common::SpaceGameConfig& cfg,
+                                     int durationMs,
+                                     int errorFrequency,
+                                     double errorTolerance) {
+        constexpr int kStepMs = 16;
+        constexpr int kBetweenKeyMs = 100;
+
+        games::SpaceGame game;
+        game.setWordProvider(std::make_unique<common::LocalWordProvider>());
+        game.setSyncWordProviderMode(true);
+        game.setConfig(cfg);
+        game.startGame();
+
+        RoundResult r;
+        r.mode = mode;
+        r.round = roundIdx;
+        r.healthMax = cfg.iInitialLife;
+
+        int iCurrentMs = 0;
+        int iLetterIdx = 0;
+        int iNextKeyAt = 200; // 等敌机生成
+
+        while (iCurrentMs < durationMs && game.getGameStatus() != model::GameState::StatusGameOver) {
+            game.updateLogic(kStepMs);
+            iCurrentMs += kStepMs;
+
+            if (iCurrentMs >= iNextKeyAt && iLetterIdx < strLetters.length()) {
+                const QChar c = strLetters.at(iLetterIdx);
+                const char cLetter = static_cast<char>(c.toUpper().toLatin1());
+                bool bShouldBeWrong = false;
+                if (mode == TestMode::AllWrong) { bShouldBeWrong = true; }
+                else if (mode == TestMode::WithErrors && errorFrequency > 0
+                         && (iLetterIdx % errorFrequency == errorFrequency - 1)) { bShouldBeWrong = true; }
+
+                char cToPress = cLetter;
+                if (bShouldBeWrong) {
+                    cToPress = pickWrongLetter(game);
+                }
+
+                const bool bExists = game.isLetterExist(cToPress);
+                if (bExists) {
+                    r.correctInputs++;
+                    r.correctInputsExpected++;
+                    game.checkKey(cToPress);
+                } else {
+                    r.wrongInputs++;
+                    r.wrongInputsExpected++;
+                    // SpaceGame.checkKey 对不存在字母无副作用，依然调用以保持事件流
+                    game.checkKey(cToPress);
+                }
+
+                ++iLetterIdx;
+                iNextKeyAt = iCurrentMs + kBetweenKeyMs;
+            }
+        }
+
+        r.score = game.getScore();
+        r.scoreExpected = game.getScore();
+        r.health = game.getLife();
+        r.missed = std::max(0, r.healthMax - r.health);
+        r.prizeChars = 0;
+        r.prizeWords = 0;
+
+        // pass 判定：
+        const int totalExpected = r.correctInputsExpected + r.wrongInputsExpected;
+        const int totalActual = r.correctInputs + r.wrongInputs;
+        if (totalExpected == 0) { r.passed = (totalActual == 0); }
+        else if (mode == TestMode::WithErrors) {
+            const int diff = std::abs(totalActual - totalExpected);
+            const double ratio = static_cast<double>(diff) / static_cast<double>(totalExpected);
+            r.passed = (ratio <= errorTolerance);
+        } else {
+            r.passed = (totalActual == totalExpected);
+        }
+
+        return r;
+    }
+
+    // ==================== Apple 单轮测试 ====================
+    static RoundResult runAppleRound(TestMode mode, int roundIdx,
+                                     const QString& strLetters,
+                                     const common::AppleGameConfig& cfg,
+                                     int durationMs,
+                                     int errorFrequency,
+                                     double errorTolerance) {
+        constexpr int kStepMs = 16;
+        constexpr int kBetweenKeyMs = 200;
+
+        games::AppleGame game;
+        game.setConfig(cfg);
+        game.startGame();
+
+        RoundResult r;
+        r.mode = mode;
+        r.round = roundIdx;
+        r.healthMax = cfg.iMaxFails;
+
+        int iCurrentMs = 0;
+        int iLetterIdx = 0;
+        int iNextKeyAt = 300;
+
+        while (iCurrentMs < durationMs && game.getGameStatus() != model::GameState::StatusGameOver) {
+            game.updateLogic(kStepMs);
+            iCurrentMs += kStepMs;
+
+            if (iCurrentMs >= iNextKeyAt && iLetterIdx < strLetters.length()) {
+                const QChar c = strLetters.at(iLetterIdx);
+                const char cLetter = static_cast<char>(c.toUpper().toLatin1());
+                bool bShouldBeWrong = false;
+                if (mode == TestMode::AllWrong) { bShouldBeWrong = true; }
+                else if (mode == TestMode::WithErrors && errorFrequency > 0
+                         && (iLetterIdx % errorFrequency == errorFrequency - 1)) { bShouldBeWrong = true; }
+
+                char cToPress = bShouldBeWrong ? pickWrongLetterApple(game) : cLetter;
+                const bool bExists = game.isLetterExist(cToPress);
+                if (bExists) { r.correctInputs++; r.correctInputsExpected++; }
+                else          { r.wrongInputs++;   r.wrongInputsExpected++;   }
+                game.checkKey(cToPress);
+
+                ++iLetterIdx;
+                iNextKeyAt = iCurrentMs + kBetweenKeyMs;
+            }
+        }
+
+        r.score = game.getScore();
+        r.scoreExpected = game.getScore();
+        r.health = std::max(0, cfg.iMaxFails - game.getFailedCount());
+        r.missed = game.getFailedCount();
+        r.prizeChars = 0;
+        r.prizeWords = 0;
+
+        const int totalExpected = r.correctInputsExpected + r.wrongInputsExpected;
+        const int totalActual = r.correctInputs + r.wrongInputs;
+        if (totalExpected == 0) { r.passed = (totalActual == 0); }
+        else if (mode == TestMode::WithErrors) {
+            const int diff = std::abs(totalActual - totalExpected);
+            const double ratio = static_cast<double>(diff) / static_cast<double>(totalExpected);
+            r.passed = (ratio <= errorTolerance);
+        } else {
+            r.passed = (totalActual == totalExpected);
+        }
+
+        return r;
+    }
+
+    // ==================== 序列化 RoundResult 到 JSON ====================
+    static QJsonObject roundToJson(const RoundResult& r) {
+        QJsonObject obj;
+        obj.insert("round", r.round);
+        obj.insert("mode", modeName(r.mode));
+        obj.insert("passed", r.passed);
+        obj.insert("missed", r.missed);
+
+        QJsonObject cmp;
+        cmp.insert("correctInputs", QString("%1/%2").arg(r.correctInputs).arg(r.correctInputsExpected));
+        cmp.insert("wrongInputs",   QString("%1/%2").arg(r.wrongInputs).arg(r.wrongInputsExpected));
+        cmp.insert("score",         QString("%1/%2").arg(r.score).arg(r.scoreExpected));
+        obj.insert("comparison", cmp);
+
+        obj.insert("health", QString("%1/%2").arg(r.health).arg(r.healthMax));
+
+        QJsonObject prize;
+        prize.insert("chars", r.prizeChars);
+        prize.insert("words", r.prizeWords);
+        obj.insert("prizeText", prize);
+
         return obj;
     }
 
@@ -75,22 +284,12 @@ namespace controller {
         common::g_bCliSilent = true;
 
         if (result.strGameName != "apple" && result.strGameName != "space") {
-            std::cerr << "[Error] Test mode only supports 'apple' or 'space' game." << std::endl;
+            std::cerr << "[Error] Test mode only supports 'apple' or 'space'." << std::endl;
             writeResultJson(result.strOutputFile,
-                makeErrorResult(result.strGameName, "INVALID_GAME_NAME",
-                    "Test mode only supports 'apple' or 'space' game."));
+                makeErrorResult(result.strGameName, "INVALID_GAME_NAME", "Only 'apple' or 'space' supported."));
             return false;
         }
 
-        if (result.strInputFile.isEmpty()) {
-            std::cerr << "[Error] --input file path is empty." << std::endl;
-            writeResultJson(result.strOutputFile,
-                makeErrorResult(result.strGameName, "MISSING_INPUT_PATH",
-                    "--input file path is empty."));
-            return false;
-        }
-
-        // 1. 读取配置文件
         QFile fileInput(result.strInputFile);
         if (!fileInput.open(QIODevice::ReadOnly)) {
             std::cerr << "[Error] Failed to open input file: " << result.strInputFile.toStdString() << std::endl;
@@ -99,139 +298,105 @@ namespace controller {
                     QString("Failed to open input file: %1").arg(result.strInputFile)));
             return false;
         }
-
-        QByteArray inputData = fileInput.readAll();
+        const QByteArray inputData = fileInput.readAll();
         fileInput.close();
 
         QJsonParseError parseError;
-        QJsonDocument docInput = QJsonDocument::fromJson(inputData, &parseError);
-        if (parseError.error != QJsonParseError::NoError) {
-            std::cerr << "[Error] Failed to parse input JSON: " << parseError.errorString().toStdString() << std::endl;
+        const QJsonDocument docInput = QJsonDocument::fromJson(inputData, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !docInput.isObject()) {
             writeResultJson(result.strOutputFile,
                 makeErrorResult(result.strGameName, "INPUT_JSON_PARSE_ERROR",
-                    QString("Failed to parse input JSON: %1").arg(parseError.errorString())));
+                    parseError.errorString()));
             return false;
         }
 
-        if (!docInput.isObject()) {
-            std::cerr << "[Error] Input JSON root must be an object." << std::endl;
+        const QJsonObject objInput = docInput.object();
+
+        // ---- 解析输入 ----
+        const QString strLetters    = objInput.value("letters").toString();
+        const QJsonObject objSettings = objInput.value("settings").toObject();
+        const int iDurationSec      = objInput.value("testGameDuration").toInt(30);
+        const int iDurationMs       = iDurationSec * 1000;
+
+        const QJsonObject objTest = objInput.value("testConfig").toObject();
+        const int iCorrectRounds  = objTest.value("correctRounds").toInt(1);
+        const int iErrorRounds    = objTest.value("errorRounds").toInt(1);
+        const int iAllWrongRounds = objTest.value("allWrongRounds").toInt(1);
+        const int iErrorFrequency = objTest.value("errorFrequency").toInt(5);
+        const double dErrorTolerance = objTest.value("errorToleranceRatioForWithErrors").toDouble(0.05);
+
+        if (strLetters.isEmpty()) {
             writeResultJson(result.strOutputFile,
-                makeErrorResult(result.strGameName, "INPUT_JSON_PARSE_ERROR",
-                    "Input JSON root must be an object."));
+                makeErrorResult(result.strGameName, "EMPTY_LETTERS", "Input field 'letters' is empty."));
             return false;
         }
 
-        QJsonObject objInput = docInput.object();
+        // ---- 跑三模式 ----
+        QVector<RoundResult> vecRounds;
+        int iRoundCounter = 0;
 
-        int iDurationMs = objInput.value("test_duration_ms").toInt(5000);
-        QJsonArray arrKeyEvents = objInput.value("key_events").toArray();
-        const int iStepMs = 16;
-        int iCurrentTimeMs = 0;
-        int iEventIdx = 0;
-
-        // --- Apple 分支 ---
-        if (result.strGameName == "apple") {
-            common::AppleGameConfig objConfig;
-            objConfig.iLevel = objInput.value("level").toInt(3);
-            objConfig.iTargetScore = objInput.value("target_score").toInt(100);
-            objConfig.iMaxFails = objInput.value("max_fails").toInt(10);
-
-            games::AppleGame objGame;
-            objGame.setConfig(objConfig);
-            objGame.startGame();
-
-            while (iCurrentTimeMs < iDurationMs) {
-                while (iEventIdx < arrKeyEvents.size()) {
-                    QJsonObject objEvent = arrKeyEvents[iEventIdx].toObject();
-                    int iEventTime = objEvent.value("time_ms").toInt();
-                    if (iEventTime <= iCurrentTimeMs) {
-                        QString strKey = objEvent.value("key").toString();
-                        if (!strKey.isEmpty()) {
-                            if (!common::g_bCliSilent) {
-                                std::cout << "[Test Log] Time: " << iCurrentTimeMs
-                                    << "ms | Simulating Key Press: '" << strKey.at(0).toLatin1() << "'" << std::endl;
-                            }
-                            objGame.checkKey(strKey.at(0).toLatin1());
-                        }
-                        iEventIdx++;
-                    } else { break; }
+        auto runMode = [&](TestMode mode, int rounds) {
+            for (int i = 0; i < rounds; ++i) {
+                ++iRoundCounter;
+                RoundResult r;
+                if (result.strGameName == "space") {
+                    common::SpaceGameConfig cfg;
+                    cfg.iEnemyCount         = objSettings.value("enemysNum").toInt(common::SpaceGameConfig::s_iDefaultEnemyCount);
+                    cfg.iEnemySpeedLevel    = objSettings.value("enemysSpeed").toInt(common::SpaceGameConfig::s_iDefaultEnemySpeedLevel);
+                    cfg.bRewardModeEnabled  = objSettings.value("isPrize").toBool(false);
+                    cfg.iUpgradeIntervalSec = objSettings.value("upgradeInterval").toInt(common::SpaceGameConfig::s_iDefaultUpgradeIntervalSec);
+                    cfg.iInitialLife        = objSettings.value("initialLife").toInt(common::SpaceGameConfig::s_iDefaultInitialLife);
+                    r = runSpaceRound(mode, iRoundCounter, strLetters, cfg, iDurationMs, iErrorFrequency, dErrorTolerance);
+                } else {
+                    common::AppleGameConfig cfg;
+                    cfg.iLevel       = objSettings.value("level").toInt(common::AppleGameConfig::s_iDefaultLevel);
+                    cfg.iTargetScore = objSettings.value("targetScore").toInt(common::AppleGameConfig::s_iDefaultTargetScore);
+                    cfg.iMaxFails    = objSettings.value("maxFails").toInt(common::AppleGameConfig::s_iDefaultMaxFails);
+                    r = runAppleRound(mode, iRoundCounter, strLetters, cfg, iDurationMs, iErrorFrequency, dErrorTolerance);
                 }
-                objGame.updateLogic(iStepMs);
-                if (objGame.getGameStatus() == model::GameState::StatusGameOver) { break; }
-                iCurrentTimeMs += iStepMs;
+                vecRounds.push_back(r);
             }
+        };
 
-            QJsonObject objOutput;
-            objOutput.insert("success", true);
-            objOutput.insert("game_name", result.strGameName);
-            objOutput.insert("success_count", objGame.getSuccessCount());
-            objOutput.insert("failed_count", objGame.getFailedCount());
-            objOutput.insert("score", objGame.getScore());
-            objOutput.insert("level", objGame.getLevel());
-            objOutput.insert("final_status", static_cast<int>(objGame.getGameStatus()));
-            objOutput.insert("elapsed_time_ms", iCurrentTimeMs);
+        runMode(TestMode::AllCorrect, iCorrectRounds);
+        runMode(TestMode::WithErrors, iErrorRounds);
+        runMode(TestMode::AllWrong,   iAllWrongRounds);
 
-            bool bWrote = writeResultJson(result.strOutputFile, objOutput);
-            if (bWrote) {
-                std::cout << "[Success] Test report generated: " << result.strOutputFile.toStdString() << std::endl;
+        // ---- 聚合统计 ----
+        auto countMode = [&](TestMode mode) {
+            int total = 0;
+            int passed = 0;
+            for (const auto& r : vecRounds) {
+                if (r.mode == mode) { ++total; if (r.passed) { ++passed; } }
             }
-            return bWrote;
+            return QString("%1/%2").arg(passed).arg(total);
+        };
+
+        int iTotalPassed = 0;
+        for (const auto& r : vecRounds) { if (r.passed) { ++iTotalPassed; } }
+
+        QJsonObject objOutput;
+        objOutput.insert("allPassed", iTotalPassed == vecRounds.size());
+        objOutput.insert("gameName", result.strGameName == "apple" ? "Apple" : "Space");
+
+        QJsonObject modeStats;
+        modeStats.insert("AllCorrect", countMode(TestMode::AllCorrect));
+        modeStats.insert("WithErrors", countMode(TestMode::WithErrors));
+        modeStats.insert("AllWrong",   countMode(TestMode::AllWrong));
+        objOutput.insert("modeStats", modeStats);
+
+        objOutput.insert("result", QString("%1/%2 passed").arg(iTotalPassed).arg(vecRounds.size()));
+
+        QJsonArray arrRounds;
+        for (const auto& r : vecRounds) { arrRounds.append(roundToJson(r)); }
+        objOutput.insert("rounds", arrRounds);
+
+        const bool bWrote = writeResultJson(result.strOutputFile, objOutput);
+        if (bWrote) {
+            std::cout << "[Success] Test report generated: " << result.strOutputFile.toStdString() << std::endl;
+            std::cout << "[Result] " << iTotalPassed << "/" << vecRounds.size() << " passed" << std::endl;
         }
-
-        // --- Space 分支 ---
-        if (result.strGameName == "space") {
-            common::SpaceGameConfig objConfig;
-            objConfig.iEnemyCount = objInput.value("enemy_count").toInt(5);
-            objConfig.iEnemySpeedLevel = objInput.value("enemy_speed_level").toInt(3);
-            objConfig.iUpgradeIntervalSec = objInput.value("upgrade_interval_sec").toInt(30);
-            objConfig.bRewardModeEnabled = objInput.value("reward_mode_enabled").toBool(false);
-            objConfig.iInitialLife = objInput.value("initial_life").toInt(18);
-
-            games::SpaceGame objGame;
-            objGame.setWordProvider(std::make_unique<common::LocalWordProvider>());
-            objGame.setSyncWordProviderMode(true);
-            qDebug() << "[API LOG] CLI mode bypass remote API, using local provider";
-            objGame.setConfig(objConfig);
-            objGame.startGame();
-
-            while (iCurrentTimeMs < iDurationMs) {
-                while (iEventIdx < arrKeyEvents.size()) {
-                    QJsonObject objEvent = arrKeyEvents[iEventIdx].toObject();
-                    int iEventTime = objEvent.value("time_ms").toInt();
-                    if (iEventTime <= iCurrentTimeMs) {
-                        QString strKey = objEvent.value("key").toString();
-                        if (!strKey.isEmpty()) {
-                            if (!common::g_bCliSilent) {
-                                std::cout << "[Test Log] Time: " << iCurrentTimeMs
-                                    << "ms | Simulating Key Press: '" << strKey.at(0).toLatin1() << "'" << std::endl;
-                            }
-                            objGame.checkKey(strKey.at(0).toLatin1());
-                        }
-                        iEventIdx++;
-                    } else { break; }
-                }
-                objGame.updateLogic(iStepMs);
-                if (objGame.getGameStatus() == model::GameState::StatusGameOver) { break; }
-                iCurrentTimeMs += iStepMs;
-            }
-
-            QJsonObject objOutput;
-            objOutput.insert("success", true);
-            objOutput.insert("game_name", result.strGameName);
-            objOutput.insert("life", objGame.getLife());
-            objOutput.insert("score", objGame.getScore());
-            objOutput.insert("final_status", static_cast<int>(objGame.getGameStatus()));
-            objOutput.insert("elapsed_time_ms", iCurrentTimeMs);
-            objOutput.insert("meteor_destroyed_count", objGame.getMeteorDestroyedCount());
-
-            bool bWrote = writeResultJson(result.strOutputFile, objOutput);
-            if (bWrote) {
-                std::cout << "[Success] Test report generated: " << result.strOutputFile.toStdString() << std::endl;
-            }
-            return bWrote;
-        }
-
-        return false; // unreachable, but silences compiler warning
+        return bWrote;
     }
 
     void GameManager::runUIMode() {

@@ -1,6 +1,15 @@
+/* ----------------------------------------------
+//		文件名：		gamecardwidget.cpp
+//		创建者：		ouxinyu
+//		创建时间：	2026-5-13
+//		功能描述：	主菜单子游戏卡片控件实现
+// ----------------------------------------------*/
+
 #include "gamecardwidget.h"
 #include <QMouseEvent>
 #include <QGraphicsDropShadowEffect>
+#include <QImageReader>
+#include <algorithm>
 
 namespace ui {
 
@@ -62,11 +71,48 @@ GameCardWidget::GameCardWidget(const QString& strGameId, const QString& strName,
     pLayout->addWidget(m_pNameLabel, 0, Qt::AlignCenter);
 }
 
+void GameCardWidget::setScaleFactor(float fScale)
+{
+    fScale = std::clamp(fScale, 0.6F, 2.5F);
+    if (qFuzzyCompare(fScale, m_fScale)) { return; }
+    m_fScale = fScale;
+    applyScale();
+}
+
+void GameCardWidget::applyScale()
+{
+    const int iCardW = static_cast<int>(160.0F * m_fScale);
+    const int iCardH = static_cast<int>(210.0F * m_fScale);
+    const int iImgSz = static_cast<int>(150.0F * m_fScale);
+    const int iFont  = std::max(10, static_cast<int>(14.0F * m_fScale));
+
+    setFixedSize(iCardW, iCardH);
+    if (m_pImageLabel != nullptr) {
+        m_pImageLabel->setFixedSize(iImgSz, iImgSz);
+    }
+    if (m_pNameLabel != nullptr) {
+        QFont f = m_pNameLabel->font();
+        f.setPointSize(iFont);
+        m_pNameLabel->setFont(f);
+    }
+    loadPreviewImage();
+}
+
 void GameCardWidget::loadPreviewImage()
 {
-    QPixmap pix(m_strImagePath);
-    if (!pix.isNull()) {
-        m_pImageLabel->setPixmap(pix);
+    // 使用 QImageReader::setScaledSize 在解码时直接缩放到目标尺寸，
+    // 避免对 2MB+ 的预览图做完整解码后再缩放，显著降低首屏冷启动开销
+    QImageReader reader(m_strImagePath);
+    const QSize targetSz = m_pImageLabel->size();
+    if (targetSz.isValid() && !targetSz.isEmpty()) {
+        const QSize srcSz = reader.size();
+        if (srcSz.isValid() && (srcSz.width() > targetSz.width() || srcSz.height() > targetSz.height())) {
+            reader.setScaledSize(srcSz.scaled(targetSz, Qt::KeepAspectRatio));
+        }
+    }
+    const QImage img = reader.read();
+    if (!img.isNull()) {
+        m_pImageLabel->setPixmap(QPixmap::fromImage(img));
     }
 }
 
