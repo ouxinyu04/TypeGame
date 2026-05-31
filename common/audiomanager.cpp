@@ -13,6 +13,8 @@
 #include <QMetaType>
 #include <QFile>
 #include <QMutexLocker>
+#include <QTimer>
+#include <QMediaPlayer>
 
 CAudioWorker::CAudioWorker(QObject* pParent) : QObject(pParent) {
 }
@@ -96,6 +98,21 @@ CAudioManager::~CAudioManager() {
         }
     }
     m_mapEffects.clear();
+
+    for (auto* pPlayer : m_mapBgmPlayers.values()) {
+        if (pPlayer != nullptr) {
+            pPlayer->stop();
+            delete pPlayer;
+        }
+    }
+    m_mapBgmPlayers.clear();
+}
+
+// BGM 类型判定：长音频走 QMediaPlayer 流式播放，避免一次性加载阻塞主线程
+auto CAudioManager::isBgmType(common::SoundType t) -> bool
+{
+    return t == common::SoundType::SoundTypeAppleBg
+        || t == common::SoundType::SoundTypeSpaceBg;
 }
 
 auto CAudioManager::getSoundPath(common::SoundType soundType) -> QString
@@ -126,10 +143,20 @@ void CAudioManager::initPreload()
 
 void CAudioManager::registerSound(common::SoundType soundType)
 {
-    if (m_mapEffects.contains(soundType)) { return; }
-
     const QString strPath = getSoundPath(soundType);
     if (strPath.isEmpty()) { return; }
+
+    if (isBgmType(soundType)) {
+        // BGM 走 QMediaPlayer 流式播放，setMedia 不会一次性解码全文件
+        if (m_mapBgmPlayers.contains(soundType)) { return; }
+        auto* pPlayer = new QMediaPlayer(this);
+        pPlayer->setVolume(70);
+        pPlayer->setMedia(QUrl(strPath));
+        m_mapBgmPlayers.insert(soundType, pPlayer);
+        return;
+    }
+
+    if (m_mapEffects.contains(soundType)) { return; }
 
     auto* pEffect = new QSoundEffect(this);
     pEffect->setVolume(1.0F);
@@ -162,19 +189,24 @@ void CAudioManager::ensureCommonSoundsLoaded()
         common::SoundType::SoundTypeGlide,
         common::SoundType::SoundTypeType
     };
+    int iDelay = 0;
     for (const auto eType : arrCommon) {
-        registerSound(eType);
+        QTimer::singleShot(iDelay, this, [this, eType]() { registerSound(eType); });
+        iDelay += 50;
     }
 }
 
 void CAudioManager::ensureAppleSoundsLoaded()
 {
+    // QMediaPlayer 流式 BGM + QSoundEffect 短音效，都异步注册
     static const common::SoundType arrApple[] = {
-        common::SoundType::SoundTypeAppleBg,
-        common::SoundType::SoundTypeAppleIn
+        common::SoundType::SoundTypeAppleIn,
+        common::SoundType::SoundTypeAppleBg
     };
+    int iDelay = 0;
     for (const auto eType : arrApple) {
-        registerSound(eType);
+        QTimer::singleShot(iDelay, this, [this, eType]() { registerSound(eType); });
+        iDelay += 30;
     }
 }
 
@@ -188,8 +220,10 @@ void CAudioManager::ensureSpaceSoundsLoaded()
         common::SoundType::SoundTypeSpaceBlast,
         common::SoundType::SoundTypeUpgrade
     };
+    int iDelay = 0;
     for (const auto eType : arrSpace) {
-        registerSound(eType);
+        QTimer::singleShot(iDelay, this, [this, eType]() { registerSound(eType); });
+        iDelay += 50;
     }
 }
 
@@ -211,11 +245,37 @@ void CAudioManager::resume(common::SoundType soundType) {
 }
 
 void CAudioManager::executePlay(common::SoundType soundType, bool bLoop) {
-    // 按需注册：首次播放该类型音频时自动加载对应资源
+    // BGM 走 QMediaPlayer 流式播放
+    if (isBgmType(soundType)) {
+        if (!m_mapBgmPlayers.contains(soundType)) {
+            registerSound(soundType);
+            if (!m_mapBgmPlayers.contains(soundType)) { return; }
+        }
+        auto* pPlayer = m_mapBgmPlayers.value(soundType);
+        pPlayer->setMuted(false);
+        // QMediaPlayer 没有 Infinite，用很大整数模拟
+        pPlayer->setProperty("loopBgm", bLoop);
+        if (bLoop) {
+            // 用 mediaStatusChanged 实现 loop（重置位置重新 play）
+            disconnect(pPlayer, &QMediaPlayer::mediaStatusChanged, nullptr, nullptr);
+            connect(pPlayer, &QMediaPlayer::mediaStatusChanged, this,
+                [pPlayer](QMediaPlayer::MediaStatus status) {
+                    if (status == QMediaPlayer::EndOfMedia
+                        && pPlayer->property("loopBgm").toBool()) {
+                        pPlayer->setPosition(0);
+                        pPlayer->play();
+                    }
+                });
+        }
+        pPlayer->play();
+        return;
+    }
+
+    // 短音效走 QSoundEffect
     if (!m_mapEffects.contains(soundType)) {
         registerSound(soundType);
         if (!m_mapEffects.contains(soundType)) {
-            return; // 注册失败（未知的 soundType）
+            return;
         }
     }
 
@@ -228,27 +288,45 @@ void CAudioManager::executePlay(common::SoundType soundType, bool bLoop) {
         pEffect->play();
     }
     else {
-        // 资源仍在解码中，标记 pending 待 statusChanged 时自动播放
         pEffect->setProperty("pendingPlay", true);
         pEffect->setProperty("pendingLoop", bLoop);
     }
 }
 
 void CAudioManager::executeStop(common::SoundType soundType) {
+    if (isBgmType(soundType)) {
+        if (m_mapBgmPlayers.contains(soundType)) {
+            auto* pPlayer = m_mapBgmPlayers.value(soundType);
+            pPlayer->setProperty("loopBgm", false);
+            pPlayer->stop();
+        }
+        return;
+    }
     if (m_mapEffects.contains(soundType)) {
         m_mapEffects.value(soundType)->stop();
     }
 }
 
 void CAudioManager::executePause(common::SoundType soundType) {
-    // 暂停: 静音但不停止播放，保证 resume 时从原位继续
+    if (isBgmType(soundType)) {
+        if (m_mapBgmPlayers.contains(soundType)) {
+            m_mapBgmPlayers.value(soundType)->pause();
+        }
+        return;
+    }
+    // 短音效暂停: 静音但不停止播放，保证 resume 时从原位继续
     if (m_mapEffects.contains(soundType)) {
         m_mapEffects.value(soundType)->setMuted(true);
     }
 }
 
 void CAudioManager::executeResume(common::SoundType soundType) {
-    // 恢复: 取消静音，从暂停位置继续播放
+    if (isBgmType(soundType)) {
+        if (m_mapBgmPlayers.contains(soundType)) {
+            m_mapBgmPlayers.value(soundType)->play();
+        }
+        return;
+    }
     if (m_mapEffects.contains(soundType)) {
         m_mapEffects.value(soundType)->setMuted(false);
     }

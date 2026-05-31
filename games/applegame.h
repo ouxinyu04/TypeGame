@@ -20,6 +20,7 @@ namespace games {
 	public:
 		// --- ��̬�������� ---
 		static constexpr float s_fGroundY = 420.0F;
+	static constexpr float s_fBasketCatchY = 490.0F;  // 苹果飞入篮子的目标 Y
 		static constexpr float s_fInitialBasketX = 700.0F;
 		static constexpr float s_fBaseDropSpeed = 2.0F;
 		static constexpr float s_fLevelSpeedScale = 1.5F;
@@ -55,6 +56,9 @@ namespace games {
 		[[nodiscard]] auto isLetterExist(char cLetter) const -> bool;
 		[[nodiscard]] auto getSuccessCount() const -> int { return m_iSuccessCount; }
 		[[nodiscard]] auto getFailedCount() const -> int { return m_iFailedCount; }
+		[[nodiscard]] auto getWrongKeyCount() const -> int { return m_iWrongKeyCount; }
+		[[nodiscard]] auto getLastCaughtLetter() const -> char { return m_cLastCaughtLetter; }
+	[[nodiscard]] auto getBasketApple() const -> const model::AppleEntity* { return m_pBasketApple.get(); }
 		[[nodiscard]] auto getAccuracy() const -> float {
 			const int iTotal = m_iSuccessCount + m_iFailedCount;
 			return (iTotal > 0) ? (static_cast<float>(m_iSuccessCount) / static_cast<float>(iTotal)) : 0.0F;
@@ -84,11 +88,14 @@ namespace games {
 		void setupLevelParams();
 		void gameOver();
 
-		std::vector<std::shared_ptr<model::AppleEntity>> m_vecApples; // ƻ������
+		std::vector<std::shared_ptr<model::AppleEntity>> m_vecApples; // 苹果容器
+		std::shared_ptr<model::AppleEntity> m_pBasketApple;  // 当前篮内的苹果实体（直接显示，不再单独生成图片）
 
 		float m_fDropSpeed{ s_fBaseDropSpeed };		 //ƻ�������ٶ�
 		int   m_iSpawnTimer{ 0 };     // ������ʱ��
 		int   m_iSuccessCount{ 0 };   // �ɹ���
+		int   m_iWrongKeyCount{ 0 };  // 错误按键计数（CLI 测试用）
+		char  m_cLastCaughtLetter{ 0 }; // 最近一次成功接住的字母（篮子展示用）
 		int   m_iFailedCount{ 0 };    // ʧ����
 		int   m_iCurrentLevel{ 1 };   // ��ǰ�ؿ��ȼ�
 		int   m_iTargetScore{ 0 };    // Ŀ�����

@@ -79,9 +79,10 @@ namespace controller {
     }
 
     static char pickWrongLetterApple(const games::AppleGame& game) {
-        // AppleGame 没有 isLetterExist，但内部 m_vecApples 也是 A-Z；CLI 简化用 '1'
-        Q_UNUSED(game);
-        return '1';
+        for (char c = 'A'; c <= 'Z'; ++c) {
+            if (!game.isLetterExist(c)) { return c; }
+        }
+        return 'Z';
     }
 
     // ==================== Space 单轮测试 ====================
@@ -164,8 +165,12 @@ namespace controller {
         r.scoreExpected = game.getScore();
         r.health = game.getLife();
         r.missed = std::max(0, r.healthMax - r.health);
-        r.prizeChars = 0;
-        r.prizeWords = 0;
+        r.prizeChars = game.getRewardCharsTyped();
+        r.prizeWords = game.getRewardWordsCompleted();
+
+        // 用 SpaceGame 真实计数覆盖 CLI 简单累加（更准确）
+        r.correctInputs = game.getCorrectKeyCount();
+        r.wrongInputs   = game.getWrongKeyCount();
 
         // pass 判定：
         const int totalExpected = r.correctInputsExpected + r.wrongInputsExpected;
@@ -234,6 +239,10 @@ namespace controller {
         r.missed = game.getFailedCount();
         r.prizeChars = 0;
         r.prizeWords = 0;
+
+        // 用 AppleGame 真实计数
+        r.correctInputs = game.getSuccessCount();
+        r.wrongInputs   = game.getWrongKeyCount();
 
         const int totalExpected = r.correctInputsExpected + r.wrongInputsExpected;
         const int totalActual = r.correctInputs + r.wrongInputs;

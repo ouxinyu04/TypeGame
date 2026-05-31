@@ -111,15 +111,15 @@ namespace {
 	constexpr float MAIN_BTN_RETURN_W = 266.0F;  // 798/3
 	constexpr float MAIN_BTN_H = 41.0F;
 
-	constexpr float MAIN_BTN_START_X = (DEFAULT_SCALE_W - MAIN_BTN_START_W) / HALF_DIVISOR;
-	constexpr float MAIN_BTN_HISCORE_X = (DEFAULT_SCALE_W - MAIN_BTN_HISCORE_W) / HALF_DIVISOR;
-	constexpr float MAIN_BTN_OPTION_X = (DEFAULT_SCALE_W - MAIN_BTN_OPTION_W) / HALF_DIVISOR;
-	constexpr float MAIN_BTN_RETURN_X = (DEFAULT_SCALE_W - MAIN_BTN_RETURN_W) / HALF_DIVISOR;
+	constexpr float MAIN_BTN_START_X = (DEFAULT_SCALE_W - MAIN_BTN_START_W) / HALF_DIVISOR - 10.0F;
+	constexpr float MAIN_BTN_HISCORE_X = (DEFAULT_SCALE_W - MAIN_BTN_HISCORE_W) / HALF_DIVISOR - 10.0F;
+	constexpr float MAIN_BTN_OPTION_X = (DEFAULT_SCALE_W - MAIN_BTN_OPTION_W) / HALF_DIVISOR - 10.0F;
+	constexpr float MAIN_BTN_RETURN_X = (DEFAULT_SCALE_W - MAIN_BTN_RETURN_W) / HALF_DIVISOR - 10.0F;
 
-	constexpr float MAIN_BTN_START_Y = 285.0F;
-	constexpr float MAIN_BTN_HISCORE_Y = 330.0F;
-	constexpr float MAIN_BTN_OPTION_Y = 375.0F;
-	constexpr float MAIN_BTN_RETURN_Y = 420.0F;
+	constexpr float MAIN_BTN_START_Y = 288.0F;
+	constexpr float MAIN_BTN_HISCORE_Y = 333.0F;
+	constexpr float MAIN_BTN_OPTION_Y = 378.0F;
+	constexpr float MAIN_BTN_RETURN_Y = 423.0F;
 
 	// 复选框精灵切片: 80×20 总图, 4帧横向
 	constexpr int CHECKBOX_FRAME_W = 20;
@@ -177,8 +177,18 @@ namespace ui {
 
 		QTimer::singleShot(0, this, [this]() {
 			CAudioManager::getInstance();
+			// 预注册 space 专用音效，避免首次按键时同步加载阻塞主线程
+			CAudioManager::getInstance()->ensureSpaceSoundsLoaded();
+		});
+
+		// 空闲预加载：用户停止操作 800ms 后才加载高分榜资源
+		m_pIdlePreloadTimer = new QTimer(this);
+		m_pIdlePreloadTimer->setSingleShot(true);
+		m_pIdlePreloadTimer->setInterval(800);
+		connect(m_pIdlePreloadTimer, &QTimer::timeout, this, [this]() {
 			ensureHighScoreAssetsLoaded();
 		});
+		m_pIdlePreloadTimer->start();
 }
 
 
@@ -612,13 +622,13 @@ namespace ui {
 
 			if (!m_pixCaptionBack.isNull()) {
 				const int iCapX = static_cast<int>(pEnemy->m_fPosX - CAPTION_BACK_W / 2);
-				const int iCapY = static_cast<int>(pEnemy->m_fPosY - CAPTION_BACK_H / 2);
+				const int iCapY = static_cast<int>(pEnemy->m_fPosY - CAPTION_BACK_H / 2) + CAPTION_Y_OFFSET;
 				painter.drawPixmap(QRect(iCapX, iCapY, CAPTION_BACK_W, CAPTION_BACK_H), m_pixCaptionBack);
 			}
 
 			painter.setPen(QColor("#32FF32"));
 			painter.drawText(QRect(static_cast<int>(pEnemy->m_fPosX - ENEMY_DRAW_W / 2),
-			                       static_cast<int>(pEnemy->m_fPosY - ENEMY_DRAW_H / 2),
+			                       static_cast<int>(pEnemy->m_fPosY - ENEMY_DRAW_H / 2) + CAPTION_Y_OFFSET,
 			                       ENEMY_DRAW_W, ENEMY_DRAW_H),
 			                 Qt::AlignCenter, QString(QChar(pEnemy->m_cLetter)));
 		}
@@ -651,13 +661,13 @@ namespace ui {
 
 			if (!m_pixCaptionBack.isNull()) {
 				const int iCapX = static_cast<int>(pMeteor->m_fPosX - CAPTION_BACK_W / 2);
-				const int iCapY = static_cast<int>(pMeteor->m_fPosY - CAPTION_BACK_H / 2);
+				const int iCapY = static_cast<int>(pMeteor->m_fPosY - CAPTION_BACK_H / 2) + CAPTION_Y_OFFSET;
 				painter.drawPixmap(QRect(iCapX, iCapY, CAPTION_BACK_W, CAPTION_BACK_H), m_pixCaptionBack);
 			}
 
 			painter.setPen(QColor("#32FF32"));
 			painter.drawText(QRect(static_cast<int>(pMeteor->m_fPosX - METEOR_DRAW_W / 2),
-			                       static_cast<int>(pMeteor->m_fPosY - METEOR_DRAW_H / 2),
+			                       static_cast<int>(pMeteor->m_fPosY - METEOR_DRAW_H / 2) + CAPTION_Y_OFFSET,
 			                       METEOR_DRAW_W, METEOR_DRAW_H),
 			                 Qt::AlignCenter, QString(QChar(pMeteor->m_cLetter)));
 		}
@@ -723,20 +733,27 @@ namespace ui {
 		painter.setFont(fontConsolas);
 		const QFontMetrics fm(fontConsolas);
 
+		// HUD 间距常量：分数→生命槽、生命槽→时间这两段 ×1.2 防数字过大重叠
+		constexpr int kGapAfterScoreLabel = 6;   // 标签内距，原值
+		constexpr int kGapAfterScoreText  = 36;  // 30 × 1.2，分数→生命标签
+		constexpr int kGapAfterLifeLabel  = 4;   // 标签内距，原值
+		constexpr int kGapAfterLifeBar    = 12;  // 10 × 1.2，生命槽→时间标签
+		constexpr int kGapAfterTimeLabel  = 6;   // 标签内距，原值
+
 		int iTotalW = 0;
 		// 得分标签 + 间距 + 分数文字
 		if (!m_pixLabelScore.isNull()) {
-			iTotalW += m_pixLabelScore.width() + 6;
+			iTotalW += m_pixLabelScore.width() + kGapAfterScoreLabel;
 		}
-		iTotalW += fm.horizontalAdvance(strScore) + 30;
+		iTotalW += fm.horizontalAdvance(strScore) + kGapAfterScoreText;
 		// 生命标签 + 间距 + 生命槽 + 间距
 		if (!m_pixLabelLife.isNull()) {
-			iTotalW += m_pixLabelLife.width() + 4;
+			iTotalW += m_pixLabelLife.width() + kGapAfterLifeLabel;
 		}
-		iTotalW += LIFE_BAR_W + 10;
+		iTotalW += LIFE_BAR_W + kGapAfterLifeBar;
 		// 时间标签 + 间距 + 时间文字
 		if (!m_pixLabelTime.isNull()) {
-			iTotalW += m_pixLabelTime.width() + 6;
+			iTotalW += m_pixLabelTime.width() + kGapAfterTimeLabel;
 		}
 		iTotalW += fm.horizontalAdvance(strTime);
 
@@ -745,18 +762,18 @@ namespace ui {
 		// 得分标签
 		if (!m_pixLabelScore.isNull()) {
 			painter.drawPixmap(iX, iY, m_pixLabelScore);
-			iX += m_pixLabelScore.width() + 6;
+			iX += m_pixLabelScore.width() + kGapAfterScoreLabel;
 		}
 
 		// 分数值
 		painter.setPen(QColor("#32FF32"));
 		painter.drawText(iX, iY + 20, strScore);
-		iX += fm.horizontalAdvance(strScore) + 30;
+		iX += fm.horizontalAdvance(strScore) + kGapAfterScoreText;
 
 		// 生命标签
 		if (!m_pixLabelLife.isNull()) {
 			painter.drawPixmap(iX, iY, m_pixLabelLife);
-			iX += m_pixLabelLife.width() + 4;
+			iX += m_pixLabelLife.width() + kGapAfterLifeLabel;
 		}
 
 		// 生命槽
@@ -770,13 +787,13 @@ namespace ui {
 					painter.drawPixmap(QRect(iX + i * iSegW, iY + 3, iSegW, LIFE_BAR_H - 6), m_pixLifeOver);
 				}
 			}
-			iX += LIFE_BAR_W + 10;
+			iX += LIFE_BAR_W + kGapAfterLifeBar;
 		}
 
 		// 时间标签
 		if (!m_pixLabelTime.isNull()) {
 			painter.drawPixmap(iX, iY, m_pixLabelTime);
-			iX += m_pixLabelTime.width() + 6;
+			iX += m_pixLabelTime.width() + kGapAfterTimeLabel;
 		}
 
 		// 时间值
@@ -839,9 +856,18 @@ namespace ui {
 		}
 	}
 
+	// 重置空闲计时器：用户操作打断预加载，操作停后再启动
+	auto SpaceGameWindow::resetIdleTimer() -> void
+	{
+		if (m_pIdlePreloadTimer != nullptr && !m_bHighScoreAssetsLoaded) {
+			m_pIdlePreloadTimer->start();
+		}
+	}
+
 	// ==================== 键盘 ====================
 	auto SpaceGameWindow::keyPressEvent(QKeyEvent* pEvent) -> void
 	{
+		resetIdleTimer();
 		// F11 全屏切换在所有场景均可用
 		if (pEvent->key() == Qt::Key_F11) {
 			if (isFullScreen()) {
@@ -934,6 +960,7 @@ namespace ui {
 	// ==================== 鼠标事件 ====================
 	auto SpaceGameWindow::mouseMoveEvent(QMouseEvent* pEvent) -> void
 	{
+		resetIdleTimer();
 		const QPointF pos = mapToLogical(pEvent->localPos());
 		bool bNeedsUpdate = false;
 

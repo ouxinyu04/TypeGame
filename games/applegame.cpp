@@ -1,5 +1,6 @@
 #include <iostream>
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 #include "applegame.h"
 #include "../common/audiomanager.h"
@@ -22,6 +23,8 @@ namespace games {
         m_iCurrentLevel = m_objConfig.iLevel;
         m_iSuccessCount = 0;
         m_iFailedCount = 0;
+        m_iWrongKeyCount = 0;
+        m_cLastCaughtLetter = 0;
         m_iMaxFails = m_objConfig.iMaxFails;
         m_fBasketX = s_fInitialBasketX;
 
@@ -33,6 +36,7 @@ namespace games {
 
     void AppleGame::setupLevelParams() {
         m_vecApples.clear();
+        m_pBasketApple.reset();
         m_iSpawnTimer = 0;
 
         m_fDropSpeed = s_fBaseDropSpeed + (static_cast<float>(m_iCurrentLevel) * s_fLevelSpeedScale);
@@ -55,11 +59,49 @@ namespace games {
                 continue;
             }
 
+            // 飞向篮子动画：每帧追踪篮子实时位置（参照 SpaceGame 子弹追踪模式）
+            if (apple->m_bFlyingToBasket) {
+                // 每帧重新锁定篮子当前位置，而非记录按下瞬间的快照
+                apple->m_fTargetBasketX = m_fBasketX;
+                apple->m_fTargetBasketY = s_fBasketCatchY;
+
+                constexpr float kFlySpeedMult = 8.0F;
+                const float fStep = (m_fDropSpeed * kFlySpeedMult)
+                                   * (static_cast<float>(deltaTime) / s_fTimeDivisor);
+
+                const float fDx = apple->m_fTargetBasketX - apple->m_fPosX;
+                const float fDy = apple->m_fTargetBasketY - apple->m_fPosY;
+                const float fDist = std::sqrt(fDx * fDx + fDy * fDy);
+
+                if (fDist < fStep || fDist < 1.0F) {
+                    apple->m_fPosX = apple->m_fTargetBasketX;
+                    apple->m_fPosY = apple->m_fTargetBasketY;
+                    // 到达篮子：转入篮内驻留，覆盖旧苹果
+                    if (m_pBasketApple) {
+                        m_pBasketApple->m_bIsDead = true;
+                    }
+                    apple->m_bFlyingToBasket = false;
+                    apple->m_bInBasket = true;
+                    m_pBasketApple = apple;
+                } else {
+                    apple->m_fPosX += (fDx / fDist) * fStep;
+                    apple->m_fPosY += (fDy / fDist) * fStep;
+                }
+                continue;
+            }
+
+            // 篮内驻留：跟随篮子 X 移动
+            if (apple->m_bInBasket) {
+                apple->m_fPosX = m_fBasketX;
+                continue;
+            }
+
             apple->m_fPosY += (m_fDropSpeed * apple->m_fSpeedMult) * (static_cast<float>(deltaTime) / s_fTimeDivisor);
 
             if (apple->m_fPosY >= s_fGroundY) {
                 apple->m_bIsBad = true;
                 m_iFailedCount++;
+                CAudioManager::getInstance()->play(common::SoundType::SoundTypeAppleIn);
                 CLI_COUT << "ƻ����أ�ʧ����: " << m_iFailedCount << "\n";
                 if (m_iFailedCount >= m_iMaxFails) {
                     gameOver();
@@ -111,10 +153,22 @@ namespace games {
         if (m_objStatus != model::GameState::StatusRunning) { return; }
 
         for (auto& pApple : m_vecApples) {
-            if (!pApple->m_bIsDead && !pApple->m_bIsBad && pApple->m_cLetter == cKey) {
-                pApple->m_bIsDead = true;
+            // 已飞向篮子或已在篮内的苹果不再响应按键
+            if (!pApple->m_bIsDead && !pApple->m_bIsBad && !pApple->m_bFlyingToBasket
+                && !pApple->m_bInBasket && pApple->m_cLetter == cKey) {
+                // 覆盖机制：清理上一个正在飞向篮子的苹果资源
+                for (auto& pPrevApple : m_vecApples) {
+                    if (pPrevApple->m_bFlyingToBasket && !pPrevApple->m_bIsDead) {
+                        pPrevApple->m_bIsDead = true;
+                    }
+                }
+                // 进入飞向篮子动画，由 updateLogic 每帧推进
+                pApple->m_bFlyingToBasket = true;
+                pApple->m_fTargetBasketX = m_fBasketX;
+                pApple->m_fTargetBasketY = s_fBasketCatchY;
                 m_iScore += pApple->m_iScoreValue;
                 m_iSuccessCount++;
+                m_cLastCaughtLetter = pApple->m_cLetter;
 
                 CAudioManager::getInstance()->play(common::SoundType::SoundTypeAppleIn);
                 CTrackManager::getInstance()->track({ "AppleGame", "SaveSuccess", QString("Success hit: %1").arg(cKey) });
@@ -126,9 +180,11 @@ namespace games {
                 if (m_iSuccessCount >= m_iTargetScore) {
                     nextLevel();
                 }
-                break;
+                return;
             }
         }
+        // 未命中任何活着的好苹果 → 错误按键
+        m_iWrongKeyCount++;
     }
 
     void AppleGame::nextLevel() {
@@ -144,8 +200,10 @@ namespace games {
     }
 
     auto AppleGame::isLetterExist(char cLetter) const -> bool {
+        // 飞向篮子/已在篮内的苹果不再占用该字母，可以再生成新的相同字母
         return std::any_of(m_vecApples.begin(), m_vecApples.end(), [cLetter](const auto& pApple) -> bool {
-            return !pApple->m_bIsDead && pApple->m_cLetter == cLetter;
+            return !pApple->m_bIsDead && !pApple->m_bFlyingToBasket && !pApple->m_bInBasket
+                && pApple->m_cLetter == cLetter;
             });
     }
 

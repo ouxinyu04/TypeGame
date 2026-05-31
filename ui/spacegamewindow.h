@@ -178,6 +178,7 @@ namespace ui {
 		auto handleGameOverTriggered() -> void;
 		auto showSettingsPanel() -> void;
 		auto stopSpaceBackgroundMusic() -> void;
+		auto resetIdleTimer() -> void;
 
 		// 场景
 		SpaceScene m_eCurrentScene{SpaceScene::MainMenu};
@@ -187,6 +188,7 @@ namespace ui {
 		common::GameTimer m_objGameTimer;
 		common::AsyncApiWordProvider* m_pAsyncWordProvider{ nullptr };
 		int m_iTimerId{0};
+		QTimer* m_pIdlePreloadTimer{ nullptr };  // 用户空闲预加载触发器
 
 		// UI 控件数据
 		std::vector<SpaceImageButton> m_vecButtons;
@@ -287,6 +289,8 @@ namespace ui {
 		static constexpr int EXPLOSION_DRAW_H = 113;
 		static constexpr int CAPTION_BACK_W = 40;
 		static constexpr int CAPTION_BACK_H = 31;
+		// 字母背景板 + 字母 整体 Y 偏移（负值上移，正值下移）
+		static constexpr int CAPTION_Y_OFFSET = -8;
 
 		// 生命槽布局
 		static constexpr int LIFE_BAR_X = 230;

@@ -13,7 +13,6 @@ set(CORE_HDR_FILES
     "common/config.h"
     "common/logmanager.h" 
     "common/trackmanager.h"
-    "common/random.h"
     "common/timer.h"
     "common/wordprovider.h"
     "controller/commandparser.h"

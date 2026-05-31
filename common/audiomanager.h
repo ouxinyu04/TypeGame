@@ -11,6 +11,8 @@
 #include <QObject>
 #include <QMap>
 #include <QSoundEffect>
+#include <QMediaPlayer>
+#include <QMediaPlaylist>
 #include <QMutex>
 #include <QThread>
 #include <cstdint>
@@ -103,7 +105,9 @@ private:
 
     QThread* m_pThread{ nullptr };
     CAudioWorker* m_pWorker{ nullptr };
-    QMap<common::SoundType, QSoundEffect*> m_mapEffects;
+    QMap<common::SoundType, QSoundEffect*> m_mapEffects;          // 短音效（一次性按键音）
+    QMap<common::SoundType, QMediaPlayer*> m_mapBgmPlayers;       // 长 BGM（流式播放）
+    [[nodiscard]] static auto isBgmType(common::SoundType t) -> bool;
 };
 
 #endif // TYPING_AUDIOMANAGER_H

@@ -1,12 +1,51 @@
+# IDE
 .vs/
 .vscode/
+.idea/
+.kiro/
+
+# Build output
 build/
 Debug/
+Release/
 x64/
-*.exe
-*.obj
-*.user
+x86/
+out/
+bin/
+obj/
+
+# CMake
 CMakeFiles/
 CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# Executable / Binary
+*.exe
+*.dll
+*.obj
+*.pdb
+*.ilk
+*.lib
+*.exp
+
+# User files
+*.user
+*.suo
+*.log
+
+# Claude / Codex cache
 .codex/
 .claude/
+
+# Temporary
+*.tmp
+*.temp
+*.cache
+
+# CLI test files
+input.json
+output.json
+
+# CMake user presets
+CMakeUserPresets.json

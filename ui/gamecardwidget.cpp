@@ -60,7 +60,8 @@ GameCardWidget::GameCardWidget(const QString& strGameId, const QString& strName,
     m_pImageLabel = new QLabel(this);
     m_pImageLabel->setFixedSize(150, 150);
     m_pImageLabel->setAlignment(Qt::AlignCenter);
-    m_pImageLabel->setScaledContents(true);
+    // 不启用 setScaledContents：避免 QLabel 强制拉伸忽略宽高比
+    // pixmap 已在 loadPreviewImage 中按 KeepAspectRatio 缩到目标尺寸
     m_pImageLabel->setStyleSheet(QLatin1String(kImagePlaceholderStyle));
 
     m_pNameLabel = new QLabel(strName, this);
@@ -101,13 +102,13 @@ void GameCardWidget::applyScale()
 void GameCardWidget::loadPreviewImage()
 {
     // 使用 QImageReader::setScaledSize 在解码时直接缩放到目标尺寸，
-    // 避免对 2MB+ 的预览图做完整解码后再缩放，显著降低首屏冷启动开销
+    // 采用 KeepAspectRatioByExpanding 等比例放大直至完全覆盖 label，不留灰色占位边
     QImageReader reader(m_strImagePath);
     const QSize targetSz = m_pImageLabel->size();
     if (targetSz.isValid() && !targetSz.isEmpty()) {
         const QSize srcSz = reader.size();
-        if (srcSz.isValid() && (srcSz.width() > targetSz.width() || srcSz.height() > targetSz.height())) {
-            reader.setScaledSize(srcSz.scaled(targetSz, Qt::KeepAspectRatio));
+        if (srcSz.isValid()) {
+            reader.setScaledSize(srcSz.scaled(targetSz, Qt::KeepAspectRatioByExpanding));
         }
     }
     const QImage img = reader.read();

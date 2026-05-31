@@ -88,6 +88,12 @@ namespace games {
 
 	[[nodiscard]] auto getMeteorDestroyedCount() const -> int { return m_iMeteorDestroyedCount; }
 
+	// CLI 测试用统计计数
+	[[nodiscard]] auto getCorrectKeyCount() const -> int { return m_iCorrectKeyCount; }
+	[[nodiscard]] auto getWrongKeyCount() const -> int { return m_iWrongKeyCount; }
+	[[nodiscard]] auto getRewardCharsTyped() const -> int { return m_iRewardCharsTyped; }
+	[[nodiscard]] auto getRewardWordsCompleted() const -> int { return m_iRewardWordsCompleted; }
+
 	private:
 		void spawnEnemy();
 		void spawnMeteor();
@@ -122,6 +128,12 @@ namespace games {
 		int  m_iRewardRequestElapsed{ 0 };
 		bool m_bUseSyncWordProvider{ false };
 		int  m_iMeteorDestroyedCount{ 0 };
+
+		// CLI 测试统计
+		int  m_iCorrectKeyCount{ 0 };
+		int  m_iWrongKeyCount{ 0 };
+		int  m_iRewardCharsTyped{ 0 };
+		int  m_iRewardWordsCompleted{ 0 };
 
 		int   m_iElapsedGameMs{ 0 };            // 本局已用时间(ms)
 

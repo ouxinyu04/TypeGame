@@ -70,6 +70,12 @@ MainMenuWindow::MainMenuWindow(QWidget* pParent)
             pCard->loadPreviewImage();
         }
     });
+
+    // 异步预热 CAudioManager（首次构造会同步初始化 Windows 媒体后端，约 1-2s）
+    // 在主菜单空闲后预热，避免进入子游戏时白屏
+    QTimer::singleShot(50, this, []() {
+        CAudioManager::getInstance();
+    });
 }
 
 void MainMenuWindow::setupTitleBar(QVBoxLayout* pMainLayout)
@@ -260,7 +266,11 @@ void MainMenuWindow::setupContentArea(QVBoxLayout* pMainLayout)
 
     pMainLayout->addWidget(m_pContentWrapper, 1);
 
-    // 首次延迟到容器尺寸就绪后再布局
+    // 立即用窗口当前尺寸做一次 layout，避免首帧用默认小尺寸再被异步布局覆盖
+    // 用 m_szNormal 推算 viewport 宽度，本次 layout 接近最终结果
+    relayoutCards();
+
+    // show 之后再做一次精确 layout（viewport 实际宽度已就绪）
     QTimer::singleShot(0, this, [this]() {
         updateContentMargins();
         relayoutCards();
@@ -312,7 +322,12 @@ void MainMenuWindow::relayoutCards()
     // 显示区域宽度：viewport 宽 × 限制比例
     constexpr float kAreaRatio = 0.92F;
     constexpr float kBaseScale = 1.3F;  // 卡片基础放大倍率
-    const int iViewportW = std::max(200, m_pScrollArea->viewport()->width());
+    int iViewportW = m_pScrollArea->viewport()->width();
+    if (iViewportW <= 0) {
+        // ScrollArea 还未就绪：用窗口/默认尺寸推算（避免首帧落小尺寸）
+        iViewportW = (m_szNormal.width() > 0 ? m_szNormal.width() : width()) - 16;
+    }
+    iViewportW = std::max(200, iViewportW);
     const int iAvailW = static_cast<int>(static_cast<float>(iViewportW) * kAreaRatio);
 
     // 单卡基础宽（含 1.3× 放大）
@@ -423,6 +438,8 @@ void MainMenuWindow::preloadPhase3()
 void MainMenuWindow::onCardClicked(const QString& strGameId)
 {
     if (strGameId == "apple") {
+        // 提前在主菜单触发 apple 音频异步注册，进入子游戏后用户操作时已就绪
+        CAudioManager::getInstance()->ensureAppleSoundsLoaded();
         auto* pWin = new AppleGameWindow();
         pWin->setAttribute(Qt::WA_DeleteOnClose);
         QObject::connect(pWin, &QObject::destroyed, this, [this]() {
@@ -431,6 +448,8 @@ void MainMenuWindow::onCardClicked(const QString& strGameId)
         pWin->show();
         this->hide();
     } else if (strGameId == "space") {
+        // 提前异步注册 space 音频
+        CAudioManager::getInstance()->ensureSpaceSoundsLoaded();
         auto* pWin = new SpaceGameWindow();
         pWin->setAttribute(Qt::WA_DeleteOnClose);
         QObject::connect(pWin, &QObject::destroyed, this, [this]() {

@@ -165,12 +165,16 @@ namespace ui
 			initSetupButtons();
 			initSliders();
 			initLevelCompleteButtons();
+			// 预注册 apple 专用音效，避免首次接苹果时同步加载导致卡顿/瞬移
+			CAudioManager::getInstance()->ensureAppleSoundsLoaded();
 			update();
 		});
 
 		if (m_pGameLogic != nullptr)
 		{
-			m_pGameLogic->startGame();
+			// 注：构造时不立即 startGame，与 space 一致——让用户点"开始"按钮触发
+			// 这样从进入子游戏到第一次按键有充足时间预热音频后端，避免卡顿
+			// m_pGameLogic->startGame();  // 移除：避免冷启动卡顿
 		}
 
 		m_iTimerId = startTimer(TIMER_INTERVAL);
@@ -234,8 +238,12 @@ namespace ui
 		m_fOffsetX = (static_cast<float>(width()) - (DEFAULT_SCALE_W * m_fScale)) / HALF_DIVISOR;
 		m_fOffsetY = (static_cast<float>(height()) - (DEFAULT_SCALE_H * m_fScale)) / HALF_DIVISOR;
 
-		windowPainter.setRenderHint(QPainter::SmoothPixmapTransform);
-		windowPainter.setRenderHint(QPainter::Antialiasing);
+		// SmoothPixmapTransform 在帧驱动场景成本高（每帧全屏拉伸）
+		// 仅在窗口尺寸非默认时启用以保证缩放视觉，否则 1:1 走快速路径
+		if (std::abs(m_fScale - 1.0F) > 0.01F) {
+			windowPainter.setRenderHint(QPainter::SmoothPixmapTransform);
+		}
+		// 去掉 Antialiasing：pixmap 不需要，文字 Qt 自动用 sub-pixel
 
 		windowPainter.translate(m_fOffsetX, m_fOffsetY);
 		windowPainter.scale(m_fScale, m_fScale);
@@ -263,7 +271,7 @@ namespace ui
 
 		for (const auto& pApple : vecApples)
 		{
-			if (pApple->m_bIsDead) { continue; }
+			if (pApple->m_bIsDead || pApple->m_bInBasket) { continue; }
 
 			int iWidth = NORMAL_W;
 			int iHeight = NORMAL_H;
@@ -321,8 +329,31 @@ namespace ui
 		const float fBasketY = static_cast<float>(height()) - static_cast<float>(BASKET_H);
 		const float fHalfW = static_cast<float>(BASKET_W) / HALF_DIVISOR;
 
-		QRectF targetRect(m_fBasketCurrentX - fHalfW, fBasketY, static_cast<float>(BASKET_W), static_cast<float>(BASKET_H));
+		// 1. 先绘制篮内的苹果实体（底层），让苹果被篮框遮住
+		const auto* pBasketApple = m_pGameLogic ? m_pGameLogic->getBasketApple() : nullptr;
+		if (pBasketApple != nullptr && !m_pixmapAppleSmall.isNull()) {
+			static constexpr int IN_BASKET_W = 50;
+			static constexpr int IN_BASKET_H = 56;
+			static constexpr int IN_BASKET_Y_OFFSET = 38;
+			const QRectF inBasketRect(
+				m_fBasketCurrentX - static_cast<float>(IN_BASKET_W) / HALF_DIVISOR,
+				fBasketY + static_cast<float>(IN_BASKET_Y_OFFSET),
+				static_cast<float>(IN_BASKET_W),
+				static_cast<float>(IN_BASKET_H));
 
+			QPixmap* pPix = &m_pixmapAppleSmall;
+			if (pBasketApple->m_eType == model::AppleType::Normal) {
+				pPix = &m_pixmapAppleNormal;
+			}
+			painter.drawPixmap(inBasketRect.toRect(), *pPix);
+
+			painter.setPen(Qt::white);
+			painter.setFont(QFont("Arial", APPLE_FONT_SIZE - 2, QFont::Bold));
+			painter.drawText(inBasketRect, Qt::AlignCenter, QString(QChar(pBasketApple->m_cLetter)));
+		}
+
+		// 2. 再绘制苹果篮贴图（上层），篮框自然遮挡篮内苹果
+		QRectF targetRect(m_fBasketCurrentX - fHalfW, fBasketY, static_cast<float>(BASKET_W), static_cast<float>(BASKET_H));
 		if (!m_pixmapAppleBasket.isNull()) { painter.drawPixmap(targetRect.toRect(), m_pixmapAppleBasket); }
 		else
 		{

@@ -47,6 +47,12 @@ struct AppleEntity {
 	int   m_iScoreValue{ s_iDefaultScore };
 	float m_fSpeedMult{ s_fDefaultSpeedMult };
 
+	// 飞向篮子：被击中后逐帧追踪篮子位置，到达后转为篮内驻留
+	bool  m_bFlyingToBasket{ false };
+	bool  m_bInBasket{ false };       // 已在篮内驻留，随篮子移动
+	float m_fTargetBasketX{ 0.0F };
+	float m_fTargetBasketY{ 0.0F };
+
 	explicit AppleEntity(char cLetter, Position pos, AppleType eType = AppleType::Normal)
 		: m_cLetter(cLetter), m_fPosX(pos.x), m_fPosY(pos.y), m_eType(eType)
 	{
@@ -62,7 +68,7 @@ struct AppleEntity {
 // 敌机实体
 struct SpaceEnemyEntity {
 	static constexpr float s_fDefaultSpeed = 1.5F;
-	static constexpr int   s_iDefaultScore = 10;
+	static constexpr int   s_iDefaultScore = 1500;
 
 	char  m_cLetter;                       // 字母标识
 	int   m_iEnemyId;                      // 唯一ID
@@ -100,7 +106,7 @@ struct SpaceBulletEntity {
 // 奖励词实体
 struct RewardWordEntity {
 	static constexpr int   s_iDefaultDuration = 3000; // 显示时长(ms)
-	static constexpr float s_fDefaultSpeedX = 30.5F;  // 左移速度
+	static constexpr float s_fDefaultSpeedX = 25.5F;  // 左移速度
 
 	QString m_strWord;                       // 完整单词
 	float   m_fPosX;                         // X坐标

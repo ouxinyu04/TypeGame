@@ -25,8 +25,11 @@
 #include <QSslSocket>
 #include <QDebug>
 #include "clisilent.h"
+#include "logmanager.h"
 
 #define API_LOG if (!common::g_bCliSilent) qDebug()
+// 持久化到 logs/game_log.txt（GUI 模式下控制台没附着，文件验证更可靠）
+#define API_LOG_FILE(msg) CLogManager::getInstance()->log(QStringLiteral("[API LOG] ") + (msg))
 
 #define LLM_API_URL "https://api.siliconflow.cn/v1/chat/completions"
 #define LLM_API_KEY "sk-qkcsstrresvjgeyudconbbjxvvcetkzrcigynxiefpuiipzg"
@@ -134,6 +137,7 @@ namespace common {
             Q_UNUSED(domainHint);
 
             API_LOG << "[API LOG] Request start";
+            API_LOG_FILE(QStringLiteral("Request start, URL=%1").arg(QLatin1String(LLM_API_URL)));
 
             QNetworkRequest request;
             request.setUrl(QUrl(QStringLiteral(LLM_API_URL)));
@@ -194,6 +198,7 @@ namespace common {
 
                 auto doFallback = [&]() {
                     API_LOG << "[API LOG] Local fallback triggered";
+                    API_LOG_FILE(QStringLiteral("Local fallback triggered"));
                     QString strFallback = spFallback->requestRewardWord(
                         QStringLiteral("space"), wordLength);
                     if (callback) { callback(strFallback); }
@@ -201,6 +206,7 @@ namespace common {
 
                 if (pReply->error() != QNetworkReply::NoError) {
                     API_LOG << "[API LOG] HTTP/Network failure:" << pReply->errorString();
+                    API_LOG_FILE(QStringLiteral("HTTP/Network failure: %1").arg(pReply->errorString()));
                     doFallback();
                     return;
                 }
@@ -233,6 +239,7 @@ namespace common {
                 }
 
                 API_LOG << "[API LOG] Final callback word:" << strCleaned;
+                API_LOG_FILE(QStringLiteral("Final callback word: %1").arg(strCleaned));
                 if (callback) { callback(strCleaned); }
             });
         }

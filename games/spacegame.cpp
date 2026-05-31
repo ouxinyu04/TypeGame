@@ -39,6 +39,10 @@ namespace games {
         m_iNextMeteorId = 0;
         m_iSpawnWaveCount = 0;
         m_iMeteorDestroyedCount = 0;
+        m_iCorrectKeyCount = 0;
+        m_iWrongKeyCount = 0;
+        m_iRewardCharsTyped = 0;
+        m_iRewardWordsCompleted = 0;
         m_iNextMeteorWaveInterval = 3 + (rand() % 4); // 3~6个敌机(=1~2波)后尝试生成陨石
         m_iElapsedGameMs = 0;
         m_pendingRewardWords.clear();
@@ -465,10 +469,13 @@ namespace games {
                 if (iNextIdx >= pReward->m_strWord.length()) { continue; }
                 if (pReward->m_strWord.at(iNextIdx).toUpper() == QChar::fromLatin1(cUpper)) {
                     pReward->m_iTypedCount++;
+                    m_iCorrectKeyCount++;
+                    m_iRewardCharsTyped++;
                     if (pReward->m_iTypedCount >= pReward->m_strWord.length()) {
                         m_objPlayerShip.m_iLife = model::PlayerShipState::s_iDefaultLife;
                         pReward->m_bRewardGranted = true;
                         pReward->m_bIsDead = true;
+                        m_iRewardWordsCompleted++;
                         CLI_COUT << "[太空大战] 奖励词完成: "
                                   << pReward->m_strWord.toStdString()
                                   << "，生命恢复至: " << m_objPlayerShip.m_iLife << "\n";
@@ -488,6 +495,7 @@ namespace games {
                     s_fBulletSpeed
                 );
                 m_vecBullets.push_back(newBullet);
+                m_iCorrectKeyCount++;
                 CAudioManager::getInstance()->play(common::SoundType::SoundTypeSpaceShoot);
                 CTrackManager::getInstance()->track({ "SpaceGame", "Shoot", QString("目标敌机: %1").arg(cKey) });
                 CLI_COUT << "[太空大战] 发射子弹，目标敌机: " << cKey << "\n";
@@ -506,12 +514,16 @@ namespace games {
                 );
                 newBullet->m_eTargetType = model::BulletTargetType::Meteor;
                 m_vecBullets.push_back(newBullet);
+                m_iCorrectKeyCount++;
                 CAudioManager::getInstance()->play(common::SoundType::SoundTypeSpaceShoot);
                 CTrackManager::getInstance()->track({ "SpaceGame", "Shoot", QString("目标陨石: %1").arg(cKey) });
                 CLI_COUT << "[太空大战] 发射子弹，目标陨石: " << cKey << "\n";
                 return;
             }
         }
+
+        // 全部未命中：错误输入
+        m_iWrongKeyCount++;
     }
 
     auto SpaceGame::isLetterExist(char cLetter) const -> bool {
@@ -638,6 +650,10 @@ namespace games {
         m_iNextMeteorId = 0;
         m_iSpawnWaveCount = 0;
         m_iMeteorDestroyedCount = 0;
+        m_iCorrectKeyCount = 0;
+        m_iWrongKeyCount = 0;
+        m_iRewardCharsTyped = 0;
+        m_iRewardWordsCompleted = 0;
         m_iElapsedGameMs = 0;
         m_objPlayerShip.m_bAlive = true;
         CLI_COUT << "[太空大战] 已重置为就绪状态\n";
