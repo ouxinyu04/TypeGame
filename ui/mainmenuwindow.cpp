@@ -21,6 +21,8 @@
 #include <QScreen>
 #include <QTimer>
 #include <QCloseEvent>
+#include <QFileDialog>
+#include <QSizePolicy>
 
 namespace ui {
 
@@ -364,15 +366,111 @@ void MainMenuWindow::relayoutCards()
 void MainMenuWindow::setupStatusBar(QVBoxLayout* pMainLayout)
 {
     auto* pStatusBar = new QWidget(this);
-    pStatusBar->setFixedHeight(35);
-    pStatusBar->setStyleSheet("QWidget { background: transparent; }");
+    pStatusBar->setFixedHeight(58);
+    pStatusBar->setStyleSheet(
+        "QWidget { background: rgba(0, 0, 0, 80); }"
+        "QLabel { color: white; font-family: 'Microsoft YaHei'; font-size: 12px; background: transparent; }"
+        "QPushButton { color: white; background-color: rgba(255,255,255,35);"
+        " border: 1px solid rgba(255,255,255,90); border-radius: 3px; padding: 4px 10px; }"
+        "QPushButton:hover { background-color: rgba(255,255,255,70); }"
+        "QPushButton:disabled { color: rgba(255,255,255,90); border-color: rgba(255,255,255,35); }"
+    );
 
     auto* pStatusLayout = new QHBoxLayout(pStatusBar);
-    pStatusLayout->setContentsMargins(20, 0, 20, 0);
+    pStatusLayout->setContentsMargins(20, 6, 20, 6);
+    pStatusLayout->setSpacing(10);
+
+    m_pMonitorLabel = new QLabel(pStatusBar);
+    m_pMonitorLabel->setMinimumWidth(260);
+    m_pMonitorLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+
+    m_pUpgradeLabel = new QLabel(pStatusBar);
+    m_pUpgradeLabel->setMinimumWidth(320);
+    m_pUpgradeLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+
+    m_pUpgradeButton = new QPushButton(tr("选择升级包"), pStatusBar);
+    m_pRollbackButton = new QPushButton(tr("回滚"), pStatusBar);
+
+    pStatusLayout->addWidget(m_pMonitorLabel, 3);
+    pStatusLayout->addWidget(m_pUpgradeLabel, 4);
     pStatusLayout->addStretch();
-    pStatusLayout->addStretch();
+    pStatusLayout->addWidget(m_pUpgradeButton);
+    pStatusLayout->addWidget(m_pRollbackButton);
 
     pMainLayout->addWidget(pStatusBar);
+
+    connect(m_pUpgradeButton, &QPushButton::clicked, this, &MainMenuWindow::onSelectUpgradePackage);
+    connect(m_pRollbackButton, &QPushButton::clicked, this, &MainMenuWindow::onRollbackUpgrade);
+
+    m_pMonitorTimer = new QTimer(this);
+    m_pMonitorTimer->setInterval(1000);
+    connect(m_pMonitorTimer, &QTimer::timeout, this, &MainMenuWindow::updateSystemMonitorStatus);
+    m_pMonitorTimer->start();
+
+    m_pUpgradeTimer = new QTimer(this);
+    m_pUpgradeTimer->setInterval(500);
+    connect(m_pUpgradeTimer, &QTimer::timeout, this, [this]() {
+        m_upgradeManager.tick();
+        updateUpgradeStatus();
+    });
+    m_pUpgradeTimer->start();
+
+    updateSystemMonitorStatus();
+    updateUpgradeStatus();
+}
+
+void MainMenuWindow::updateSystemMonitorStatus()
+{
+    if (m_pMonitorLabel == nullptr) { return; }
+    const common::SystemMonitorSample sample = m_systemMonitor.sample();
+    m_pMonitorLabel->setText(common::SystemMonitor::formatSample(sample));
+}
+
+void MainMenuWindow::updateUpgradeStatus()
+{
+    if (m_pUpgradeLabel == nullptr) { return; }
+
+    const common::UpgradeStatus status = m_upgradeManager.status();
+    QString strText = QStringLiteral("OTA: %1 | 当前: %2")
+        .arg(common::UpgradeManager::stateName(status.eState), status.strCurrentVersion);
+    if (!status.strTargetVersion.isEmpty()) {
+        strText += QStringLiteral(" | 目标: %1").arg(status.strTargetVersion);
+    }
+    if (status.uCrc32 != 0) {
+        strText += QStringLiteral(" | CRC: %1").arg(status.uCrc32, 8, 16, QLatin1Char('0')).toUpper();
+    }
+    if (!status.strMessage.isEmpty()) {
+        strText += QStringLiteral(" | %1").arg(status.strMessage);
+    }
+
+    m_pUpgradeLabel->setText(strText);
+    if (m_pUpgradeButton != nullptr) {
+        m_pUpgradeButton->setEnabled(!status.bBusy);
+    }
+    if (m_pRollbackButton != nullptr) {
+        m_pRollbackButton->setEnabled(!status.bBusy);
+    }
+}
+
+void MainMenuWindow::onSelectUpgradePackage()
+{
+    const QString strPackagePath = QFileDialog::getOpenFileName(
+        this,
+        tr("选择本地升级包"),
+        QApplication::applicationDirPath(),
+        tr("升级包 (*.pkg *.bin *.dat *.zip);;所有文件 (*)"));
+    if (strPackagePath.isEmpty()) {
+        return;
+    }
+
+    m_upgradeManager.startUpgrade(strPackagePath);
+    updateUpgradeStatus();
+}
+
+void MainMenuWindow::onRollbackUpgrade()
+{
+    m_upgradeManager.requestRollback();
+    updateUpgradeStatus();
 }
 
 void MainMenuWindow::preloadPhase1()

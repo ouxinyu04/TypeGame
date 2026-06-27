@@ -9,6 +9,8 @@
 #define TYPEGAME_MAINMENUWINDOW_H
 
 #include "../common/basewindow.h"
+#include "../common/systemmonitor.h"
+#include "../common/upgrademanager.h"
 #include "gamecardwidget.h"
 #include <QWidget>
 #include <QLabel>
@@ -20,6 +22,7 @@
 class QGridLayout;
 class QResizeEvent;
 class QScrollArea;
+class QTimer;
 class QWheelEvent;
 
 namespace ui {
@@ -47,6 +50,10 @@ private:
     void setupTitleBar(QVBoxLayout* pMainLayout);
     void setupContentArea(QVBoxLayout* pMainLayout);
     void setupStatusBar(QVBoxLayout* pMainLayout);
+    void updateSystemMonitorStatus();
+    void updateUpgradeStatus();
+    void onSelectUpgradePackage();
+    void onRollbackUpgrade();
     void onCardClicked(const QString& strGameId);
     void onToggleMaximize();
     void relayoutCards();
@@ -69,6 +76,14 @@ private:
     QScrollArea* m_pScrollArea{nullptr};
     QWidget* m_pCardContainer{nullptr};
     QGridLayout* m_pCardLayout{nullptr};
+    QLabel* m_pMonitorLabel{nullptr};
+    QLabel* m_pUpgradeLabel{nullptr};
+    QPushButton* m_pUpgradeButton{nullptr};
+    QPushButton* m_pRollbackButton{nullptr};
+    QTimer* m_pMonitorTimer{nullptr};
+    QTimer* m_pUpgradeTimer{nullptr};
+    common::SystemMonitor m_systemMonitor;
+    common::UpgradeManager m_upgradeManager;
     int m_iZoomLevel{0}; // 0=最大(5列), 1=中(2列), 2=最小(1列)
     QVector<GameCardWidget*> m_vecCards;
 };

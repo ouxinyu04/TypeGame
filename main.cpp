@@ -10,6 +10,7 @@
 #endif
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QTranslator>
 #include <QDebug>
 #include <QPixmapCache>
@@ -24,26 +25,12 @@
 #include "controller/commandparser.h"
 
 int main(int argc, char* argv[]) {
-    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-    QApplication app(argc, argv);
-
-    // 1. 解析命令行参数
+    // 先解析命令行，测试模式避免初始化 GUI 应用对象
     controller::ParserResult objResult = controller::CommandParser::parse(argc, argv);
 
-    // 2. 国际化加载逻辑（非测试模式下加载）
-    if (!objResult.bIsTestMode) {
-        QTranslator appTranslator;
-        if (appTranslator.load("typegame_en.qm", app.applicationDirPath() + "/translations")) {
-            app.installTranslator(&appTranslator);
-        }
-
-        QTranslator qtBaseTranslator;
-        if (qtBaseTranslator.load("qt_zh_CN.qm", app.applicationDirPath() + "/translations/qt_base")) {
-            app.installTranslator(&qtBaseTranslator);
-        }
-    }
-
     if (objResult.bIsTestMode) {
+        QCoreApplication app(argc, argv);
+
 #ifdef _WIN32
         if (AttachConsole(ATTACH_PARENT_PROCESS)) {
             if (!freopen("CONOUT$", "w", stdout)) {
@@ -58,18 +45,26 @@ int main(int argc, char* argv[]) {
             std::cout << msg.toStdString() << std::endl;
         });
 
-        std::cout << "\n========================================" << std::endl;
-        std::cout << "[Info] Entering test mode for game: " << objResult.strGameName.toStdString() << std::endl;
-
         bool bSuccess = controller::GameManager::runTestMode(objResult);
 
-        std::cout << "========================================" << std::endl;
         return bSuccess ? 0 : 1; // 成功返回 0，失败返回非 0
     }
-    else {
-        // 增大 QPixmapCache 容量，避免主菜单预加载的子游戏资源被频繁淘汰
-        QPixmapCache::setCacheLimit(65536); // 64 MB
-        controller::GameManager::runUIMode();
-        return app.exec();
+
+    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    QApplication app(argc, argv);
+
+    QTranslator appTranslator;
+    if (appTranslator.load("typegame_en.qm", app.applicationDirPath() + "/translations")) {
+        app.installTranslator(&appTranslator);
     }
+
+    QTranslator qtBaseTranslator;
+    if (qtBaseTranslator.load("qt_zh_CN.qm", app.applicationDirPath() + "/translations/qt_base")) {
+        app.installTranslator(&qtBaseTranslator);
+    }
+
+    // 增大 QPixmapCache 容量，避免主菜单预加载的子游戏资源被频繁淘汰
+    QPixmapCache::setCacheLimit(65536); // 64 MB
+    controller::GameManager::runUIMode();
+    return app.exec();
 }

@@ -77,7 +77,12 @@ TEST_F(GameManagerTest, RunTestModeNewSchema) {
     EXPECT_TRUE(obj.contains("gameName"));
     EXPECT_TRUE(obj.contains("modeStats"));
     EXPECT_TRUE(obj.contains("result"));
+    EXPECT_TRUE(obj.contains("passCount"));
+    EXPECT_TRUE(obj.contains("failCount"));
+    EXPECT_TRUE(obj.contains("totalCount"));
     EXPECT_TRUE(obj.contains("rounds"));
+    EXPECT_EQ(obj.value("passCount").toInt() + obj.value("failCount").toInt(),
+              obj.value("totalCount").toInt());
 }
 
 // 非法 game_name 不崩溃

@@ -1,0 +1,11 @@
+﻿{
+    "tool":  "OpenCppCoverage",
+    "timestamp":  "2026-06-26T11:54:42Z",
+    "success":  false,
+    "outputDir":  "D:\\QtProject\\KDevelop-Train\\LessonCode\\week07\\homework\\TypeGame07\\reports\\coverage",
+    "configuration":  "Debug",
+    "message":  "OpenCppCoverage not found. Searched PATH and Program Files OpenCppCoverage folders. Install OpenCppCoverage or add OpenCppCoverage.exe to PATH.",
+    "targets":  [
+
+                ]
+}

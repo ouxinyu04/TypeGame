@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "games/applegame.h"   // È·±£Â·¾¶ÕýÈ·
+#include "games/spacegame.h"
 #include "model/entity.h"
 #include <memory>
 
@@ -63,7 +64,7 @@ TEST_F(AppleGameTest, TestCorrectKeyHit) {
     game->checkKey(neededKey); // Ä£Äâ°´¼ü
 
     EXPECT_EQ(game->getSuccessCount(), 1);
-    EXPECT_TRUE(apples[0]->m_bIsDead);
+    EXPECT_TRUE(apples[0]->m_bFlyingToBasket || apples[0]->m_bInBasket);
 }
 
 // ²âÊÔ 5£º²âÊÔÓÎÏ·ÔÝÍ£Âß¼­
@@ -74,4 +75,55 @@ TEST_F(AppleGameTest, TestPauseResume) {
 
     game->resumeGame();
     EXPECT_EQ(game->getGameStatus(), GameState::StatusRunning);
+}
+
+class SpaceGameTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        game = std::make_unique<SpaceGame>();
+
+        common::SpaceGameConfig config;
+        config.iEnemyCount = 3;
+        config.iEnemySpeedLevel = 2;
+        config.iInitialLife = 5;
+        config.bRewardModeEnabled = true;
+        config.iUpgradeIntervalSec = 60;
+        game->setConfig(config);
+    }
+
+    std::unique_ptr<SpaceGame> game;
+};
+
+// ²âÊÔ Space Æô¶¯ÅäÖÃÉúÐ§
+TEST_F(SpaceGameTest, TestStartConfig) {
+    game->startGame();
+
+    EXPECT_EQ(game->getGameStatus(), GameState::StatusRunning);
+    EXPECT_EQ(game->getLife(), 5);
+}
+
+// ²âÊÔ Space ´íÎóÊäÈë¼ÆÊý
+TEST_F(SpaceGameTest, TestWrongInputCount) {
+    game->startGame();
+
+    game->checkKey('Z');
+
+    EXPECT_EQ(game->getWrongKeyCount(), 1);
+}
+
+// ²âÊÔ½±Àø´Ê»Ø·ÅÊäÈë
+TEST_F(SpaceGameTest, TestRewardWordReplay) {
+    game->startGame();
+    game->queueRewardWord("STAR");
+    for (int i = 0; i < 100; ++i) {
+        game->updateLogic(100);
+    }
+
+    game->checkKey('S');
+    game->checkKey('T');
+    game->checkKey('A');
+    game->checkKey('R');
+
+    EXPECT_EQ(game->getRewardCharsTyped(), 4);
+    EXPECT_EQ(game->getRewardWordsCompleted(), 1);
 }

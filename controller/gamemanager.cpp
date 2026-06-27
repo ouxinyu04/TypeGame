@@ -385,8 +385,14 @@ namespace controller {
         for (const auto& r : vecRounds) { if (r.passed) { ++iTotalPassed; } }
 
         QJsonObject objOutput;
-        objOutput.insert("allPassed", iTotalPassed == vecRounds.size());
+        const int iTotalCount = vecRounds.size();
+        const int iFailCount = iTotalCount - iTotalPassed;
+
+        objOutput.insert("allPassed", iTotalPassed == iTotalCount);
         objOutput.insert("gameName", result.strGameName == "apple" ? "Apple" : "Space");
+        objOutput.insert("passCount", iTotalPassed);
+        objOutput.insert("failCount", iFailCount);
+        objOutput.insert("totalCount", iTotalCount);
 
         QJsonObject modeStats;
         modeStats.insert("AllCorrect", countMode(TestMode::AllCorrect));
@@ -394,7 +400,7 @@ namespace controller {
         modeStats.insert("AllWrong",   countMode(TestMode::AllWrong));
         objOutput.insert("modeStats", modeStats);
 
-        objOutput.insert("result", QString("%1/%2 passed").arg(iTotalPassed).arg(vecRounds.size()));
+        objOutput.insert("result", QString("%1/%2 passed").arg(iTotalPassed).arg(iTotalCount));
 
         QJsonArray arrRounds;
         for (const auto& r : vecRounds) { arrRounds.append(roundToJson(r)); }
@@ -402,8 +408,8 @@ namespace controller {
 
         const bool bWrote = writeResultJson(result.strOutputFile, objOutput);
         if (bWrote) {
-            std::cout << "[Success] Test report generated: " << result.strOutputFile.toStdString() << std::endl;
-            std::cout << "[Result] " << iTotalPassed << "/" << vecRounds.size() << " passed" << std::endl;
+            std::cout << "pass count: " << iTotalPassed << std::endl;
+            std::cout << "fail count: " << iFailCount << std::endl;
         }
         return bWrote;
     }

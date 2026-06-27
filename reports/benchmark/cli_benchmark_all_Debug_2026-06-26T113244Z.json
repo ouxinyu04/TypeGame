@@ -1,0 +1,26 @@
+﻿{
+    "timestamp":  "2026-06-26T11:32:44Z",
+    "configuration":  "Debug",
+    "requested_mode":  "all",
+    "iterations":  3,
+    "results":  [
+                    {
+                        "mode":  "apple",
+                        "timestamp":  "2026-06-26T11:32:44Z",
+                        "iterations":  3,
+                        "min_ms":  1024.38,
+                        "max_ms":  1134.7,
+                        "avg_ms":  1064.58,
+                        "p95_ms":  1134.7
+                    },
+                    {
+                        "mode":  "space",
+                        "timestamp":  "2026-06-26T11:32:44Z",
+                        "iterations":  3,
+                        "min_ms":  1038.23,
+                        "max_ms":  1051.82,
+                        "avg_ms":  1045.72,
+                        "p95_ms":  1051.82
+                    }
+                ]
+}
