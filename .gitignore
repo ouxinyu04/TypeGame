@@ -33,6 +33,11 @@ compile_commands.json
 *.user
 *.suo
 *.log
+.env
+.env.*
+!.env.example
+*.secret
+*.secrets
 
 # Claude / Codex cache
 .codex/

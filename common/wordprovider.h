@@ -32,7 +32,6 @@
 #define API_LOG_FILE(msg) CLogManager::getInstance()->log(QStringLiteral("[API LOG] ") + (msg))
 
 #define LLM_API_URL "https://api.siliconflow.cn/v1/chat/completions"
-#define LLM_API_KEY "sk-qkcsstrresvjgeyudconbbjxvvcetkzrcigynxiefpuiipzg"
 #define LLM_MODEL_NAME "Qwen/Qwen2.5-7B-Instruct"
 
 namespace common {
@@ -139,12 +138,24 @@ namespace common {
             API_LOG << "[API LOG] Request start";
             API_LOG_FILE(QStringLiteral("Request start, URL=%1").arg(QLatin1String(LLM_API_URL)));
 
+            auto spFallback = std::make_shared<LocalWordProvider>();
+            const QByteArray apiKey = qgetenv("SILICONFLOW_API_KEY").trimmed();
+            if (apiKey.isEmpty()) {
+                API_LOG << "[API LOG] SILICONFLOW_API_KEY is not set, using local fallback";
+                API_LOG_FILE(QStringLiteral("SILICONFLOW_API_KEY is not set, using local fallback"));
+                QTimer::singleShot(0, this, [callback, spFallback, wordLength]() {
+                    const QString strFallback = spFallback->requestRewardWord(
+                        QStringLiteral("space"), wordLength);
+                    if (callback) { callback(strFallback); }
+                });
+                return;
+            }
+
             QNetworkRequest request;
             request.setUrl(QUrl(QStringLiteral(LLM_API_URL)));
             request.setHeader(QNetworkRequest::ContentTypeHeader,
                               QStringLiteral("application/json"));
-            request.setRawHeader("Authorization",
-                                 QByteArrayLiteral("Bearer " LLM_API_KEY));
+            request.setRawHeader("Authorization", QByteArrayLiteral("Bearer ") + apiKey);
 
             API_LOG << "[API LOG] Request target URL:" << LLM_API_URL;
             API_LOG << "[API LOG] Authorization header set";
@@ -181,8 +192,6 @@ namespace common {
             QNetworkReply* pReply = m_pNetworkManager->post(request, jsonData);
 
             API_LOG << "[API LOG] Entering async request";
-
-            auto spFallback = std::make_shared<LocalWordProvider>();
 
             // 超时：中止请求，finished 信号会触发 error 分支 → fallback
             connect(m_pTimeoutTimer, &QTimer::timeout, this, [pReply]() {
